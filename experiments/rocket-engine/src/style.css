@@ -1,0 +1,108 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  --bg: #050506;
+  --ink: #ededf0;
+  --muted: #8b8b94;
+  --glass: rgb(255 255 255 / 0.06);
+  --glass-line: rgb(255 255 255 / 0.12);
+  --hot: #ff8a4a;
+  color-scheme: dark;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+#scene:active { cursor: grabbing; }
+
+.hud {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  pointer-events: none;
+}
+.hud h1 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.hud p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+.toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.toolbar button:hover { background: rgb(255 255 255 / 0.08); }
+.toolbar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.toolbar button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+#ignite[aria-pressed='true'] { background: var(--hot); color: #1a0a00; }
+.toolbar kbd {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: rgb(255 255 255 / 0.1);
+}
+.toolbar button[aria-pressed='true'] kbd { background: rgb(0 0 0 / 0.12); }
+
+@media (max-width: 480px) {
+  .toolbar kbd { display: none; }
+  .toolbar button { padding: 0 16px; }
+}
+
+.fallback[hidden] { display: none; }
+.fallback {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Rocket Engine 3D</title>
+    <!-- Everything this page needs lives in this folder. Nothing is shared. -->
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Interactive 3D model of a rocket engine"></canvas>
+
+    <header class="hud">
+      <h1>Rocket Engine</h1>
+      <p>Drag to orbit · Scroll or pinch to zoom</p>
+    </header>
+
+    <nav class="toolbar" aria-label="Model controls">
+      <button type="button" id="ignite" aria-pressed="false"><kbd>I</kbd><span>Ignite</span></button>
+      <button type="button" id="explode" aria-pressed="false"><kbd>E</kbd><span>Explode</span></button>
+      <button type="button" id="rotate" aria-pressed="true"><kbd>R</kbd><span>Rotate</span></button>
+    </nav>
+
+    <p class="fallback" id="fallback" hidden>This experiment needs WebGL, which isn't available in this browser.</p>
+  </body>
+</html>

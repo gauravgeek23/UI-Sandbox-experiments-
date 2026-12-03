@@ -1,0 +1,7 @@
+{
+  "title": "Rocket Engine 3D",
+  "description": "Procedural three.js model of a full-flow rocket engine with orbit controls, an exploded view and a live ignition with shock-diamond plume.",
+  "tags": ["3d", "three.js", "webgl", "shader"],
+  "created": "2026-12-03",
+  "status": "wip"
+}
