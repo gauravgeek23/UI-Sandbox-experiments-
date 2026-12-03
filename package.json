@@ -1,0 +1,32 @@
+{
+  "name": "ui-sandbox-experiments",
+  "private": true,
+  "type": "module",
+  "description": "A sandbox of independent UI experiments with a central gallery.",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "new": "node scripts/new-experiment.mjs",
+    "validate": "node scripts/validate.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "build:one": "node scripts/build-one.mjs",
+    "preview": "vite preview",
+    "thumbnails": "node scripts/thumbnails.mjs",
+    "check": "npm run validate && npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
