@@ -1,0 +1,7 @@
+{
+  "title": "Engine Mobile Viewer",
+  "description": "A mobile product screen with a rotatable 3D rocket engine: drag to spin, pinch to zoom, tap hotspots, and swipe up a specs sheet.",
+  "tags": ["mobile", "3d", "three.js", "product-viewer"],
+  "created": "2026-12-08",
+  "status": "wip"
+}
