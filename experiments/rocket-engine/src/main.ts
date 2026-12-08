@@ -10,7 +10,7 @@ import { buildEngine } from './engine.ts';
 import { createPlume } from './plume.ts';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
-const BG = 0x050506;
+const BG = 0x3a3b40; // mid grey so the black engine separates from the backdrop
 
 // ---------------------------------------------------------------- renderer
 let renderer: THREE.WebGLRenderer;
@@ -76,7 +76,7 @@ scene.add(burnLight);
 
 // ---------------------------------------------------------------- floor
 const floorMat = new THREE.MeshStandardMaterial({
-  color: 0x0b0b0c,
+  color: 0x2e2f33,
   roughness: 0.72,
   metalness: 0.2,
   transparent: true,

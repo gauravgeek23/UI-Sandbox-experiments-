@@ -1,7 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 :root {
-  --bg: #050506;
+  --bg: #3a3b40;
   --ink: #ededf0;
   --muted: #8b8b94;
   --glass: rgb(255 255 255 / 0.06);
