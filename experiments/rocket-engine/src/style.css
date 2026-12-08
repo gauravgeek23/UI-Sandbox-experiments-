@@ -21,7 +21,7 @@ html, body {
 }
 
 #scene {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -32,8 +32,9 @@ html, body {
 #scene:active { cursor: grabbing; }
 
 .hud {
-  position: fixed;
-  top: 20px;
+  position: absolute;
+  z-index: 3;
+  top: calc(20px + env(safe-area-inset-top, 0px));
   left: 20px;
   pointer-events: none;
 }
@@ -47,7 +48,8 @@ html, body {
 .hud p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
 .toolbar {
-  position: fixed;
+  position: absolute;
+  z-index: 4;
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
@@ -90,14 +92,122 @@ html, body {
 }
 .toolbar button[aria-pressed='true'] kbd { background: rgb(0 0 0 / 0.12); }
 
-@media (max-width: 480px) {
-  .toolbar kbd { display: none; }
-  .toolbar button { padding: 0 16px; }
+/* The app is phone-shaped: kbd hints only make sense on a real keyboard. */
+.toolbar kbd { display: none; }
+.toolbar button { padding: 0 16px; }
+
+/* ---------------------------------------------------------------- device frame
+   On a phone the screen is the viewport; on wider screens it sits in a phone frame. */
+.device { height: 100dvh; }
+.screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  isolation: isolate;
 }
+.statusbar { display: none; }
+
+@media (min-width: 600px) and (min-height: 640px) {
+  body { background: radial-gradient(1200px 700px at 50% 30%, #1d1e22, #0c0c0e 70%); }
+  .device {
+    display: grid;
+    place-items: center;
+    padding: 24px;
+  }
+  .screen {
+    width: min(393px, calc((100dvh - 48px) * 393 / 852));
+    height: auto;
+    aspect-ratio: 393 / 852;
+    border-radius: 54px;
+    box-shadow:
+      0 0 0 10px #111114,
+      0 0 0 11.5px #2c2c31,
+      0 40px 120px rgb(0 0 0 / 0.7);
+  }
+  .statusbar {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 50px;
+    padding: 6px 30px 0 38px;
+    font-weight: 600;
+    font-size: 15px;
+    pointer-events: none;
+  }
+  .statusbar::after { /* dynamic island */
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 11px;
+    width: 120px;
+    height: 34px;
+    translate: -50% 0;
+    border-radius: 20px;
+    background: #000;
+  }
+  .statusbar-icons { display: flex; gap: 6px; align-items: center; }
+  .statusbar svg { fill: currentColor; }
+  .hud { top: 64px; left: 24px; }
+  .toolbar { bottom: 28px; }
+}
+
+/* ---------------------------------------------------------------- part nudges (explode view) */
+.nudges {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.nudge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.nudge.show { opacity: 1; }
+.nudge-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.25);
+}
+.nudge-line {
+  flex: none;
+  width: 14px;
+  height: 1px;
+  background: rgb(255 255 255 / 0.6);
+}
+.nudge-chip {
+  display: grid;
+  width: max-content;
+  max-width: 116px;
+  padding: 5px 9px;
+  border: 1px solid var(--glass-line);
+  border-radius: 10px;
+  background: rgb(24 24 28 / 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  line-height: 1.25;
+  white-space: normal;
+}
+.nudge-chip strong { font-size: 12px; font-weight: 600; }
+.nudge-chip span { font-size: 11px; color: #b4b4bc; }
+/* chip on the left of the dot */
+.nudge.left { flex-direction: row-reverse; }
 
 .fallback[hidden] { display: none; }
 .fallback {
-  position: fixed;
+  position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
