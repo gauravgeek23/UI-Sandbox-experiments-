@@ -10,7 +10,9 @@ import { buildEngine } from './engine.ts';
 import { createPlume } from './plume.ts';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
-const BG = 0x050506;
+const screenEl = document.getElementById('screen') as HTMLDivElement;
+const nudgeLayer = document.getElementById('nudges') as HTMLDivElement;
+const BG = 0x3a3b40; // mid grey so the black engine separates from the backdrop
 
 // ---------------------------------------------------------------- renderer
 let renderer: THREE.WebGLRenderer;
@@ -76,7 +78,7 @@ scene.add(burnLight);
 
 // ---------------------------------------------------------------- floor
 const floorMat = new THREE.MeshStandardMaterial({
-  color: 0x0b0b0c,
+  color: 0x2e2f33,
   roughness: 0.72,
   metalness: 0.2,
   transparent: true,
@@ -103,18 +105,65 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.0, 0.55, 2.6);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+let W = 1;
+let H = 1;
 function resize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  renderer.setSize(w, h, false);
-  composer.setSize(w, h);
-  camera.aspect = w / h;
+  W = screenEl.clientWidth;
+  H = screenEl.clientHeight;
+  renderer.setSize(W, H, false);
+  composer.setSize(W, H);
+  camera.aspect = W / H;
   // keep the whole engine in frame on tall phone screens
-  camera.fov = w / h < 0.8 ? 46 : 32;
+  camera.fov = W / H < 0.8 ? 46 : 32;
   camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resize);
+const screenObserver = new ResizeObserver(resize);
+screenObserver.observe(screenEl);
 resize();
+
+// ---------------------------------------------------------------- part nudges
+// Shown only in the exploded view: a dot on each part with its name and a one-line brief.
+const nudgeDefs: { part: string; name: string; brief: string; y: number; r: number; side: 1 | -1; axis?: [number, number] }[] = [
+  { part: 'collar', name: 'Injector inlet', brief: 'Oxidiser enters here', y: 9.2, r: 0.47, side: 1 },
+  { part: 'powerhead', name: 'Powerhead', brief: 'Splits and routes propellants', y: 8.0, r: 0.68, side: -1 },
+  { part: 'gear', name: 'Gimbal ring', brief: 'Tilts the engine to steer', y: 6.35, r: 1.0, side: -1 },
+  { part: 'chamber', name: 'Combustion chamber', brief: 'Burns fuel at ~3,300 °C', y: 5.3, r: 0.5, side: -1 },
+  { part: 'turbopump', name: 'Turbopump', brief: 'Spins ~30,000 rpm to feed fuel', y: 6.9, r: 0.47, side: 1, axis: [1.28, 0.12] },
+  { part: 'nozzle', name: 'Nozzle', brief: 'Turns hot gas into thrust', y: 2.0, r: 1.8, side: -1 },
+];
+const partGroups = new Map(engine.parts.map((p) => [p.name, p.group]));
+const nudges = nudgeDefs.map((d) => {
+  const el = document.createElement('div');
+  el.className = 'nudge';
+  el.innerHTML = `<span class="nudge-dot"></span><span class="nudge-line"></span><span class="nudge-chip"><strong>${d.name}</strong><span>${d.brief}</span></span>`;
+  nudgeLayer.append(el);
+  return { ...d, el, chip: el.querySelector<HTMLElement>('.nudge-chip')!, group: partGroups.get(d.part)! };
+});
+const np = new THREE.Vector3();
+const camRight = new THREE.Vector3();
+const EDGE = 10; // px kept clear at the screen edges
+function placeNudges(visible: boolean) {
+  // anchor each dot on the part's silhouette edge as seen from the camera, so it never hides behind
+  camRight.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+  for (const n of nudges) {
+    n.el.classList.toggle('show', visible);
+    if (!visible) continue;
+    const [ax, az] = n.axis ?? [0, 0];
+    np.set(ax, n.y, az).add(n.group.position).add(rig.position).addScaledVector(camRight, n.r * n.side);
+    np.project(camera);
+    const x = (np.x * 0.5 + 0.5) * W;
+    const y = (-np.y * 0.5 + 0.5) * H;
+    const chipW = n.chip.offsetWidth + 14;
+    // prefer the planned side; flip if there is no room; finally slide the chip in from the edge
+    let left = n.side < 0;
+    if (left && x - chipW < EDGE && x + chipW <= W - EDGE) left = false;
+    else if (!left && x + chipW > W - EDGE && x - chipW >= EDGE) left = true;
+    const overflow = left ? Math.min(0, x - chipW - EDGE) : Math.max(0, x + chipW - (W - EDGE));
+    n.chip.style.translate = `${-overflow}px 0`;
+    n.el.classList.toggle('left', left);
+    n.el.style.transform = left ? `translate(${x}px, ${y}px) translate(-100%, -50%)` : `translate(${x}px, ${y}px) translateY(-50%)`;
+  }
+}
 
 // ---------------------------------------------------------------- state & UI
 const state = { ignite: false, explode: false, rotate: true };
@@ -169,6 +218,12 @@ function frame(now: number) {
   // exploded view
   const ex = ease(Math.min(1, Math.max(0, anim.explode)));
   for (const p of engine.parts) p.group.position.copy(p.explode).multiplyScalar(ex);
+  // pull back while exploded so every part and its label fits on a phone screen
+  const zoom = 1 - 0.16 * ex;
+  if (Math.abs(camera.zoom - zoom) > 1e-4) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  }
 
   // ignition: floor drops away so the plume has room, view eases down to follow it
   const view = ease(Math.min(1, Math.max(0, anim.burnView)));
@@ -199,6 +254,7 @@ function frame(now: number) {
   }
 
   controls.update(dt);
+  placeNudges(anim.explode > 0.85);
   if (bloom.strength > 0.01) composer.render(dt);
   else renderer.render(scene, camera);
   requestAnimationFrame(frame);
