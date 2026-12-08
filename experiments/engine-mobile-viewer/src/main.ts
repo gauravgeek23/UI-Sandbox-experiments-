@@ -12,6 +12,7 @@ const handle = $<HTMLButtonElement>('handle');
 const hint = $<HTMLDivElement>('hint');
 const angleEl = $<HTMLSpanElement>('angle');
 const hotspotLayer = $<HTMLDivElement>('hotspots');
+const appbar = document.querySelector<HTMLElement>('.appbar')!;
 const explodeBtn = $<HTMLButtonElement>('explode');
 const BG = 0x050506;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -312,7 +313,9 @@ requestAnimationFrame(() => sheet.classList.add('ready'));
 const approach = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const anim = { explode: 0, lift: 0 };
+let firstFrame = true;
 const homeDir = HOME.clone().sub(new THREE.Vector3(0, TARGET_Y, 0));
+const HOME_DIST = homeDir.length();
 const tmp = new THREE.Vector3();
 const timer = new THREE.Timer();
 timer.connect(document);
@@ -328,14 +331,18 @@ function frame(now: number) {
 
   // keep the engine centred in the space above the sheet
   const visibleSheet = sheetHeight() - sheetOffset;
-  const topBar = 96;
+  const topBar = appbar.getBoundingClientRect().bottom - screenEl.getBoundingClientRect().top + 8;
   const free = Math.max(120, H - visibleSheet - topBar);
   const lift = (visibleSheet - topBar) / 2;
-  anim.lift = approach(anim.lift, lift, 10, dt);
+  anim.lift = firstFrame ? lift : approach(anim.lift, lift, 10, dt); // start in place, then ease
   camera.setViewOffset(W, H, 0, anim.lift, W, H);
-  // shrink the model as the free area shrinks by pulling the zoom window
-  const fit = Math.min(1, free / (H * 0.62));
-  camera.zoom = approach(camera.zoom, Math.max(0.45, fit) * (exploded ? 0.82 : 1), 8, dt);
+  // fit the whole engine (plus margin) into the free area at the home distance;
+  // pinch/scroll still dollies the camera on top of this
+  const worldAtHome = 2 * HOME_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fit = (free / H) * (worldAtHome / (exploded ? 14.5 : 10.8));
+  const zoom = THREE.MathUtils.clamp(fit, 0.3, 1.4);
+  camera.zoom = firstFrame ? zoom : approach(camera.zoom, zoom, 8, dt);
+  firstFrame = false;
   camera.updateProjectionMatrix();
 
   if (resetting) {
