@@ -1,7 +1,14 @@
 {
   "title": "Rocket Engine 3D",
-  "description": "Phone-shaped app with a procedural three.js rocket engine: orbit and zoom, ignite a shock-diamond plume, and explode it into parts with short labels for each one.",
-  "tags": ["3d", "three.js", "webgl", "shader", "mobile"],
+  "description": "A procedural three.js rocket engine as a mobile app: full screen on phones, in a phone frame on desktop. Tap parts to inspect them, fire it with a thrust slider, and explode it into labelled parts.",
+  "tags": [
+    "3d",
+    "three.js",
+    "webgl",
+    "shader",
+    "mobile",
+    "app"
+  ],
   "created": "2026-12-03",
   "status": "wip"
 }
