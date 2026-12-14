@@ -1,0 +1,7 @@
+{
+  "title": "BE 6 · Dynamic Island",
+  "description": "A three-state Dynamic Island Live Activity for an EV charging session: idle pill, compact (bolt + charge ring), and an expanded card with a live charge count, glowing car profile and a filling battery bar. Real spring physics via CSS linear(), auto-looping for screen recording.",
+  "tags": ["vanilla", "ios", "dynamic-island", "motion", "mobile"],
+  "created": "2026-12-14",
+  "status": "wip"
+}

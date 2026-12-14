@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>BE 6 · Dynamic Island</title>
+    <!-- Everything this page needs lives in this folder. Nothing is shared. -->
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="device-wrap" id="deviceWrap">
+        <div class="device">
+          <span class="hw hw-action"></span>
+          <span class="hw hw-vol-up"></span>
+          <span class="hw hw-vol-down"></span>
+          <span class="hw hw-power"></span>
+
+          <div class="screen">
+            <div class="wallpaper" aria-hidden="true"></div>
+
+            <div class="statusbar" aria-hidden="true">
+              <span class="sb-time">9:41</span>
+              <span class="sb-icons">
+                <svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+                <svg viewBox="0 0 16 12" width="16" height="12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.1-1.1A10.3 10.3 0 0 0 8 .6 10.3 10.3 0 0 0 .7 3.6l1.1 1.1A8.7 8.7 0 0 1 8 2.2Zm0 3.3c1.5 0 2.9.6 3.9 1.6l1.1-1.1A7 7 0 0 0 8 3.9 7 7 0 0 0 3 6l1.1 1.1A5.4 5.4 0 0 1 8 5.5Zm0 3.3c.6 0 1.1.2 1.6.6L8 11 6.4 9.4c.5-.4 1-.6 1.6-.6Z"/></svg>
+                <svg viewBox="0 0 27 12" width="27" height="12"><rect x=".5" y=".5" width="23" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="16" height="8" rx="2"/><rect x="24.5" y="4" width="1.8" height="4" rx="1" opacity=".45"/></svg>
+              </span>
+            </div>
+
+            <!-- Dynamic Island -->
+            <div class="island" id="island" data-state="idle" role="button" tabindex="0" aria-label="BE 6 charging live activity. Tap to change state.">
+              <div class="isl-compact" aria-hidden="true">
+                <span class="c-lead">
+                  <svg class="c-bolt" viewBox="0 0 12 18" width="10" height="15"><path d="M7.4 0 0 10.2h5L3.9 18 12 7.4H7l.4-7.4Z"/></svg>
+                  <span class="c-tag">BE 6</span>
+                </span>
+                <span class="c-trail">
+                  <svg class="c-ring" viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9.5" class="ring-bg"/><circle cx="12" cy="12" r="9.5" class="ring-fg" id="ringFg"/></svg>
+                  <span class="c-pct"><span data-pct>78</span>%</span>
+                </span>
+              </div>
+
+              <div class="isl-expanded" aria-hidden="true">
+                <div class="x-top">
+                  <span class="x-brand x-in" style="--d:0">
+                    <span class="x-mark">BE&nbsp;6</span>
+                    <span class="x-sub">Pack Two · 79 kWh</span>
+                  </span>
+                  <span class="x-status x-in" style="--d:1">
+                    <span class="x-live"></span>Charging
+                  </span>
+                </div>
+
+                <div class="x-mid">
+                  <div class="x-figures x-in" style="--d:2">
+                    <div class="x-pct"><span data-pct>78</span><small>%</small></div>
+                    <div class="x-range"><b data-range>425</b> km range</div>
+                  </div>
+                  <div class="x-car x-in" style="--d:3">
+                    <svg viewBox="0 0 224 92" class="car">
+                      <defs>
+                        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="#3a3d44"/>
+                          <stop offset=".55" stop-color="#1d1f24"/>
+                          <stop offset="1" stop-color="#0d0e10"/>
+                        </linearGradient>
+                        <linearGradient id="carGlass" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0" stop-color="#5f6672"/>
+                          <stop offset="1" stop-color="#121418"/>
+                        </linearGradient>
+                        <radialGradient id="drlGlow" cx=".5" cy=".5" r=".5">
+                          <stop offset="0" stop-color="#7CFFB2" stop-opacity=".9"/>
+                          <stop offset="1" stop-color="#7CFFB2" stop-opacity="0"/>
+                        </radialGradient>
+                      </defs>
+                      <ellipse cx="112" cy="84" rx="100" ry="4" fill="#000" opacity=".75"/>
+                      <!-- body: high-riding coupe-SUV, wedge nose on the right, sharp fastback -->
+                      <path fill="url(#carBody)" d="M12 62 L12 50 Q13 44 22 42 L58 38 L95 18 Q102 14.5 111 14.5 L138 15 Q146 15.5 151 19 L180 38 L206 43 Q213 45 214 51 L214 60 Q214 66 208 66 L194 66 A21 21 0 0 0 152 66 L74 66 A21 21 0 0 0 32 66 L16 66 Q12 66 12 62Z"/>
+                      <!-- cladding -->
+                      <path fill="#08090a" d="M12 58 L32 58 A21 21 0 0 1 74 58 L152 58 A21 21 0 0 1 194 58 L214 58 L214 60 Q214 66 208 66 L194 66 A21 21 0 0 0 152 66 L74 66 A21 21 0 0 0 32 66 L16 66 Q12 66 12 62Z"/>
+                      <!-- glass -->
+                      <path fill="url(#carGlass)" d="M66 38 L97 21.5 Q103 18.5 111 18.5 L137 19 Q143 19.4 147.5 22.5 L170 38 Z"/>
+                      <path d="M121 19 L119 38" stroke="#0d0e10" stroke-width="3.5"/>
+                      <!-- shoulder crease -->
+                      <path d="M24 48 L122 44 L210 49" stroke="#ffffff" stroke-opacity=".16" stroke-width="1" fill="none"/>
+                      <!-- door cuts -->
+                      <path d="M119 40 L117 57 M76 40 L76 57" stroke="#000" stroke-opacity=".55" stroke-width="1"/>
+                      <!-- DRL + tail -->
+                      <ellipse cx="208" cy="48" rx="16" ry="9" fill="url(#drlGlow)" class="drl-glow"/>
+                      <path d="M196 45 L211 47.5 L211 51" stroke="#B8FFD6" stroke-width="2.2" stroke-linecap="round" fill="none" class="drl"/>
+                      <path d="M13 48 L26 46.5" stroke="#ff4d3d" stroke-width="2.2" stroke-linecap="round"/>
+                      <!-- charge port -->
+                      <circle cx="40" cy="45" r="2.4" fill="#7CFFB2" class="port"/>
+                      <!-- wheels -->
+                      <g class="wheel"><circle cx="53" cy="68" r="16.5" fill="#0a0a0b"/><circle cx="53" cy="68" r="11" fill="#2a2c31"/><circle cx="53" cy="68" r="11" fill="none" stroke="#45484f" stroke-width="1" stroke-dasharray="3 3.9"/><circle cx="53" cy="68" r="3.4" fill="#0a0a0b"/></g>
+                      <g class="wheel"><circle cx="173" cy="68" r="16.5" fill="#0a0a0b"/><circle cx="173" cy="68" r="11" fill="#2a2c31"/><circle cx="173" cy="68" r="11" fill="none" stroke="#45484f" stroke-width="1" stroke-dasharray="3 3.9"/><circle cx="173" cy="68" r="3.4" fill="#0a0a0b"/></g>
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="x-bar x-in" style="--d:4">
+                  <div class="x-bar-track">
+                    <div class="x-bar-fill" id="barFill"><span class="x-bar-sheen"></span></div>
+                    <span class="x-bar-target" title="Charge limit 90%"></span>
+                  </div>
+                </div>
+
+                <div class="x-meta x-in" style="--d:5">
+                  <span><b>142 kW</b> · DC Fast</span>
+                  <span>Full by <b>10:04</b></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Home screen -->
+            <div class="home" aria-hidden="true">
+              <div class="widgets">
+                <div class="widget w-cal">
+                  <div class="w-cal-day">MONDAY</div>
+                  <div class="w-cal-date">14</div>
+                  <div class="w-cal-ev"><i></i><span>Design review<small>11:30 – 12:15</small></span></div>
+                  <div class="w-cal-ev alt"><i></i><span>Drive to Pune<small>6:00 PM</small></span></div>
+                </div>
+                <div class="widget w-wx">
+                  <div class="w-wx-city">Mumbai <svg viewBox="0 0 10 10" width="8" height="8"><path d="M1 5 9 1 5 9 4.5 5.5Z" fill="currentColor"/></svg></div>
+                  <div class="w-wx-temp">27°</div>
+                  <div class="w-wx-sun"></div>
+                  <div class="w-wx-cond">Mostly Sunny</div>
+                  <div class="w-wx-hl">H:31° L:22°</div>
+                </div>
+              </div>
+              <div class="grid" id="grid"></div>
+              <div class="search-pill"><svg viewBox="0 0 12 12" width="10" height="10"><circle cx="5" cy="5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m8 8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Search</div>
+              <div class="dock" id="dock"></div>
+            </div>
+            <div class="home-indicator" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="controls" id="controls" aria-label="Island state">
+        <div class="seg" role="tablist">
+          <span class="seg-thumb" id="segThumb"></span>
+          <button data-go="idle" role="tab">Idle</button>
+          <button data-go="compact" role="tab">Compact</button>
+          <button data-go="expanded" role="tab">Expanded</button>
+        </div>
+        <button class="play" id="play" aria-label="Autoplay">
+          <svg class="i-pause" viewBox="0 0 12 12" width="11" height="11"><rect x="2" y="1.5" width="2.6" height="9" rx="1"/><rect x="7.4" y="1.5" width="2.6" height="9" rx="1"/></svg>
+          <svg class="i-play" viewBox="0 0 12 12" width="11" height="11"><path d="M3 1.6v8.8c0 .5.5.8.9.5l6.6-4.4a.6.6 0 0 0 0-1L3.9 1.1c-.4-.3-.9 0-.9.5Z"/></svg>
+        </button>
+      </nav>
+      <p class="hint" id="hint">Tap the island · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> states · <kbd>Space</kbd> autoplay · <kbd>H</kbd> hide UI for recording</p>
+    </div>
+  </body>
+</html>
