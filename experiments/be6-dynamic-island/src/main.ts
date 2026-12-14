@@ -5,6 +5,8 @@ const ORDER: State[] = ['idle', 'compact', 'expanded'];
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
 const island = $('#island');
+const screen = $('.screen');
+screen.dataset.island = 'idle';
 const wrap = $('#deviceWrap');
 const segThumb = $('#segThumb');
 const playBtn = $('#play');
@@ -77,10 +79,12 @@ function setState(next: State) {
   if (next === state) return;
   const grows = ORDER.indexOf(next) > ORDER.indexOf(state);
   const s = grows ? SPRINGS.grow : SPRINGS.shrink;
-  island.style.setProperty('--spring', s.easing);
-  island.style.setProperty('--dur', `${s.duration.toFixed(3)}s`);
+  // set on the screen so the island and the status-bar ears share one spring
+  screen.style.setProperty('--spring', s.easing);
+  screen.style.setProperty('--dur', `${s.duration.toFixed(3)}s`);
   state = next;
   island.dataset.state = next;
+  screen.dataset.island = next;
 
   const i = ORDER.indexOf(next);
   segThumb.style.setProperty('--i', String(i));
