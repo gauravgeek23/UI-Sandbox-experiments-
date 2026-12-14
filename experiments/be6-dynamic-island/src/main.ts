@@ -1,4 +1,5 @@
 import './style.css';
+import { mountCar } from './car3d';
 
 type State = 'idle' | 'compact' | 'expanded';
 const ORDER: State[] = ['idle', 'compact', 'expanded'];
@@ -7,6 +8,8 @@ const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector
 const island = $('#island');
 const screen = $('.screen');
 screen.dataset.island = 'idle';
+const car = mountCar(document.querySelector('#car3d') as HTMLCanvasElement);
+let carOff = 0;
 const wrap = $('#deviceWrap');
 const segThumb = $('#segThumb');
 const playBtn = $('#play');
@@ -89,6 +92,11 @@ function setState(next: State) {
   const i = ORDER.indexOf(next);
   segThumb.style.setProperty('--i', String(i));
   segButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === next)));
+
+  // the 3D car only renders while the card is (or is leaving) expanded
+  clearTimeout(carOff);
+  if (next === 'expanded') car.setActive(true);
+  else carOff = window.setTimeout(() => car.setActive(false), 500);
 
   if (next === 'expanded') countUp(Math.round(LEVEL * 100) - 9, Math.round(LEVEL * 100), 1200);
   else if (next === 'compact') countUp(Math.round(LEVEL * 100), Math.round(LEVEL * 100), 1);
@@ -214,6 +222,8 @@ if (navigator.webdriver) {
   setPlaying(false);
   setState('expanded');
   countUp(78, 78, 1);
+  car.setActive(false);
+  requestAnimationFrame(() => car.renderStill());
 } else {
   run();
 }

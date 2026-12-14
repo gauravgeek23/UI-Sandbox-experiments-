@@ -65,44 +65,7 @@
                     <div class="x-range"><b data-range>425</b> km range</div>
                   </div>
                   <div class="x-car x-in" style="--d:3">
-                    <svg viewBox="0 0 224 92" class="car">
-                      <defs>
-                        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0" stop-color="#3a3d44"/>
-                          <stop offset=".55" stop-color="#1d1f24"/>
-                          <stop offset="1" stop-color="#0d0e10"/>
-                        </linearGradient>
-                        <linearGradient id="carGlass" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0" stop-color="#5f6672"/>
-                          <stop offset="1" stop-color="#121418"/>
-                        </linearGradient>
-                        <radialGradient id="drlGlow" cx=".5" cy=".5" r=".5">
-                          <stop offset="0" stop-color="#7CFFB2" stop-opacity=".9"/>
-                          <stop offset="1" stop-color="#7CFFB2" stop-opacity="0"/>
-                        </radialGradient>
-                      </defs>
-                      <ellipse cx="112" cy="84" rx="100" ry="4" fill="#000" opacity=".75"/>
-                      <!-- body: high-riding coupe-SUV, wedge nose on the right, sharp fastback -->
-                      <path fill="url(#carBody)" d="M12 62 L12 50 Q13 44 22 42 L58 38 L95 18 Q102 14.5 111 14.5 L138 15 Q146 15.5 151 19 L180 38 L206 43 Q213 45 214 51 L214 60 Q214 66 208 66 L194 66 A21 21 0 0 0 152 66 L74 66 A21 21 0 0 0 32 66 L16 66 Q12 66 12 62Z"/>
-                      <!-- cladding -->
-                      <path fill="#08090a" d="M12 58 L32 58 A21 21 0 0 1 74 58 L152 58 A21 21 0 0 1 194 58 L214 58 L214 60 Q214 66 208 66 L194 66 A21 21 0 0 0 152 66 L74 66 A21 21 0 0 0 32 66 L16 66 Q12 66 12 62Z"/>
-                      <!-- glass -->
-                      <path fill="url(#carGlass)" d="M66 38 L97 21.5 Q103 18.5 111 18.5 L137 19 Q143 19.4 147.5 22.5 L170 38 Z"/>
-                      <path d="M121 19 L119 38" stroke="#0d0e10" stroke-width="3.5"/>
-                      <!-- shoulder crease -->
-                      <path d="M24 48 L122 44 L210 49" stroke="#ffffff" stroke-opacity=".16" stroke-width="1" fill="none"/>
-                      <!-- door cuts -->
-                      <path d="M119 40 L117 57 M76 40 L76 57" stroke="#000" stroke-opacity=".55" stroke-width="1"/>
-                      <!-- DRL + tail -->
-                      <ellipse cx="208" cy="48" rx="16" ry="9" fill="url(#drlGlow)" class="drl-glow"/>
-                      <path d="M196 45 L211 47.5 L211 51" stroke="#B8FFD6" stroke-width="2.2" stroke-linecap="round" fill="none" class="drl"/>
-                      <path d="M13 48 L26 46.5" stroke="#ff4d3d" stroke-width="2.2" stroke-linecap="round"/>
-                      <!-- charge port -->
-                      <circle cx="40" cy="45" r="2.4" fill="#7CFFB2" class="port"/>
-                      <!-- wheels -->
-                      <g class="wheel"><circle cx="53" cy="68" r="16.5" fill="#0a0a0b"/><circle cx="53" cy="68" r="11" fill="#2a2c31"/><circle cx="53" cy="68" r="11" fill="none" stroke="#45484f" stroke-width="1" stroke-dasharray="3 3.9"/><circle cx="53" cy="68" r="3.4" fill="#0a0a0b"/></g>
-                      <g class="wheel"><circle cx="173" cy="68" r="16.5" fill="#0a0a0b"/><circle cx="173" cy="68" r="11" fill="#2a2c31"/><circle cx="173" cy="68" r="11" fill="none" stroke="#45484f" stroke-width="1" stroke-dasharray="3 3.9"/><circle cx="173" cy="68" r="3.4" fill="#0a0a0b"/></g>
-                    </svg>
+                    <canvas class="car3d" id="car3d" aria-label="3D model of the car, slowly turning"></canvas>
                   </div>
                 </div>
 
