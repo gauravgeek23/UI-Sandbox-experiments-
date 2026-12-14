@@ -8,13 +8,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildEngine } from './engine.ts';
 import { createPlume } from './plume.ts';
-import { createBurningWord } from './word.ts';
+import { createExhaustWord } from './word.ts';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const screenEl = document.getElementById('screen') as HTMLDivElement;
 const nudgeLayer = document.getElementById('nudges') as HTMLDivElement;
 const tabbarEl = document.querySelector('.tabbar') as HTMLElement;
-const burningWord = createBurningWord(document.getElementById('word') as HTMLCanvasElement);
+const word = createExhaustWord(document.getElementById('word') as HTMLCanvasElement);
 const BG = 0x3a3b40; // mid grey so the black engine separates from the backdrop
 
 // ---------------------------------------------------------------- renderer
@@ -51,6 +51,10 @@ controls.maxDistance = 32;
 controls.enablePan = false;
 controls.autoRotateSpeed = 0.6;
 controls.autoRotate = true;
+// Turntable: dragging only spins the engine around its upright axis; the viewing tilt stays fixed.
+const TILT = controls.getPolarAngle();
+controls.minPolarAngle = TILT;
+controls.maxPolarAngle = TILT;
 
 // ---------------------------------------------------------------- lights
 const key = new THREE.SpotLight(0xffffff, 520, 40, 0.34, 0.8, 1.6);
@@ -146,7 +150,7 @@ function resize() {
   // keep the whole engine in frame on tall phone screens
   camera.fov = W / H < 0.8 ? 46 : 32;
   applyViewOffset();
-  burningWord.resize(W, H, Math.min(window.devicePixelRatio, 2));
+  word.resize(W, H, Math.min(window.devicePixelRatio, 2));
 }
 // Shift the rendered view up while a sheet covers the bottom, so the engine stays centred in what's visible.
 let viewShift = 0;
@@ -161,10 +165,10 @@ resize();
 
 // ---------------------------------------------------------------- part nudges
 // Shown only in the exploded view: a dot on each part with its name and a one-line brief.
-const nudgeDefs: { part: string; name: string; brief: string; y: number; r: number; side: 1 | -1; axis?: [number, number] }[] = [
+const nudgeDefs: { part: string; name: string; brief: string; y: number; r: number; side: 1 | -1; axis?: [number, number]; lock?: boolean }[] = [
   { part: 'collar', name: 'Injector inlet', brief: 'Oxidiser enters here', y: 9.2, r: 0.47, side: 1 },
   { part: 'powerhead', name: 'Powerhead', brief: 'Splits and routes propellants', y: 8.0, r: 0.68, side: -1 },
-  { part: 'gear', name: 'Gimbal ring', brief: 'Tilts the engine to steer', y: 6.35, r: 1.0, side: -1 },
+  { part: 'gear', name: 'Gimbal ring', brief: 'Tilts the engine to steer', y: 6.35, r: 1.0, side: -1, lock: true }, // never flips onto the turbopump's label
   { part: 'chamber', name: 'Combustion chamber', brief: 'Burns fuel at ~3,300 °C', y: 5.3, r: 0.5, side: -1 },
   { part: 'turbopump', name: 'Turbopump', brief: 'Spins ~30,000 rpm to feed fuel', y: 6.9, r: 0.47, side: 1, axis: [1.28, 0.12] },
   { part: 'nozzle', name: 'Nozzle', brief: 'Turns hot gas into thrust', y: 2.0, r: 1.8, side: -1 },
@@ -195,7 +199,9 @@ function placeNudges(visible: boolean) {
     const chipW = n.chip.offsetWidth + 14;
     // prefer the planned side; flip if there is no room; finally slide the chip in from the edge
     let left = n.side < 0;
-    if (left && x - chipW < EDGE && x + chipW <= W - EDGE) left = false;
+    if (n.lock) {
+      /* keep the planned side; the chip slides in from the edge below */
+    } else if (left && x - chipW < EDGE && x + chipW <= W - EDGE) left = false;
     else if (!left && x + chipW > W - EDGE && x - chipW >= EDGE) left = true;
     const overflow = left ? Math.min(0, x - chipW - EDGE) : Math.max(0, x + chipW - (W - EDGE));
     n.chip.style.translate = `${-overflow}px 0`;
@@ -249,6 +255,8 @@ const haptic = (ms = 8) => {
 
 // ---------------------------------------------------------------- actions
 function setIgnite(on: boolean) {
+  // the engine only fires assembled, so the plume always stays in frame
+  if (on && state.explode) setExplode(false);
   state.ignite = on;
   if (on) ui.fireStart = timer.getElapsed();
   el.ignite.setAttribute('aria-pressed', String(on));
@@ -258,6 +266,7 @@ function setIgnite(on: boolean) {
   haptic(on ? 30 : 12);
 }
 function setExplode(on: boolean) {
+  if (on && state.ignite) setIgnite(false);
   state.explode = on;
   el.explode.setAttribute('aria-pressed', String(on));
   if (!on && ui.selected) select(null);
@@ -281,6 +290,7 @@ function select(name: PartName | null) {
     }
   }
   if (name) {
+    if (state.ignite) setIgnite(false);
     if (!state.explode) {
       state.explode = true;
       el.explode.setAttribute('aria-pressed', 'true');
@@ -327,7 +337,7 @@ function renderSheet() {
         <li><b>Recentre</b><span>Tap the target at the top</span></li>
       </ul>
       <label class="field" for="wordInput">Word under the engine
-        <input id="wordInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(burningWord.word)}" />
+        <input id="wordInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(word.word)}" />
       </label>
       <p>Shapes follow a reference photo of a small, 3D-printed engine. Proportions and figures are approximate.</p>`;
   }
@@ -371,9 +381,9 @@ el.sheetBody.addEventListener('click', (e) => {
 el.sheetBody.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id !== 'wordInput') return;
-  burningWord.setWord(t.value);
+  word.setWord(t.value);
   try {
-    localStorage.setItem('rocket-engine:word', burningWord.word);
+    localStorage.setItem('rocket-engine:word', word.word);
   } catch {
     /* storage unavailable */
   }
@@ -435,7 +445,7 @@ updateThrottle();
   } catch {
     /* storage unavailable */
   }
-  burningWord.setWord(params.get('word') ?? saved ?? 'RISE');
+  word.setWord(params.get('word') ?? saved ?? 'RISE');
   if (params.has('clean')) document.body.classList.add('clean');
 }
 
@@ -541,7 +551,7 @@ function frame(now: number) {
 
   // ignition: floor drops away so the plume has room, view eases down to follow it
   const view = ease(Math.min(1, Math.max(0, anim.burnView)));
-  restTarget.set(0, 4.5 - view * 2.5, 0);
+  restTarget.set(0, 4.5 - view * 2.5 + ex * 1.3, 0); // exploded stack sits lower, clear of the title
   if (ui.selected) {
     const p = engine.parts.find((q) => q.name === ui.selected)!;
     focusPoint.copy(partCenters.get(p.name)!).add(p.group.position);
@@ -592,7 +602,7 @@ function frame(now: number) {
   const floorY = H - tabbarEl.offsetHeight - fs * 0.62;
   const wy = Math.min((-wordAnchor.y * 0.5 + 0.5) * H + fs * 0.72, floorY);
   const heat = burn * thrust;
-  burningWord.draw(dt, t, wx, wy, heat, 1 - ex);
+  word.draw(t, wx, wy, heat, 1 - ex);
   if (Math.abs(heat - lastHeat) > 0.01) {
     lastHeat = heat;
     document.body.style.setProperty('--heat', heat.toFixed(3));
