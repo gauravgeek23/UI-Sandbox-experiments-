@@ -4,12 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#3a3b40" />
+    <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Engine" />
-    <title>Rocket Engine 3D</title>
+    <meta name="apple-mobile-web-app-title" content="Static Fire" />
+    <title>Static Fire</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap" />
     <!-- Everything this page needs lives in this folder. Nothing is shared. -->
     <script type="module" src="./src/main.ts"></script>
   </head>
@@ -35,13 +38,20 @@
 
           <header class="appbar">
             <div class="appbar-title">
-              <h2>Rocket Engine</h2>
-              <p class="status" id="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">Ready</span></p>
+              <p class="eyebrow">Engine test stand</p>
+              <h2>Static Fire</h2>
+              <p class="status" id="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">Standby</span></p>
             </div>
             <button type="button" class="icon-btn" id="reset" aria-label="Reset view">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
             </button>
           </header>
+
+          <dl class="telemetry" id="telemetry" aria-hidden="true">
+            <div><dt>Time</dt><dd id="telClock">T+00:00</dd></div>
+            <div><dt>Thrust</dt><dd id="telThrust">85%</dd></div>
+            <div><dt>Chamber</dt><dd><span id="telPc">0</span><small>bar</small></dd></div>
+          </dl>
 
           <div class="nudges" id="nudges" aria-live="polite"></div>
 
@@ -61,7 +71,8 @@
               <span>Parts</span>
             </button>
             <button type="button" class="fab" id="ignite" aria-pressed="false" aria-label="Ignite">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.2 5 5.4 5 10.5a5 5 0 0 1-10 0c0-2.6 1.4-4.2 2.6-5.3.2 1.8 1 2.8 2.3 3.3-.6-3.2-.4-5.8.1-8.5Z"/></svg>
+              <span class="fab-ring" aria-hidden="true"><span class="fab-core"></span></span>
+              <span id="igniteLabel">Ignite</span>
             </button>
             <button type="button" class="tab" id="explode" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="10" width="12" height="4" rx="1.5"/><path d="M12 2v5M9.5 4.5 12 2l2.5 2.5M12 22v-5M9.5 19.5 12 22l2.5-2.5"/></svg>

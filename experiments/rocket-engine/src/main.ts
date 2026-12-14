@@ -15,7 +15,7 @@ const screenEl = document.getElementById('screen') as HTMLDivElement;
 const nudgeLayer = document.getElementById('nudges') as HTMLDivElement;
 const tabbarEl = document.querySelector('.tabbar') as HTMLElement;
 const word = createExhaustWord(document.getElementById('word') as HTMLCanvasElement);
-const BG = 0x3a3b40; // mid grey so the black engine separates from the backdrop
+const BG = 0x08080a; // near-black stand: the silver engine and the burn carry the frame
 
 // ---------------------------------------------------------------- renderer
 let renderer: THREE.WebGLRenderer;
@@ -85,7 +85,7 @@ scene.add(burnLight);
 
 // ---------------------------------------------------------------- floor
 const floorMat = new THREE.MeshStandardMaterial({
-  color: 0x2e2f33,
+  color: 0x141417,
   roughness: 0.72,
   metalness: 0.2,
   transparent: true,
@@ -243,6 +243,11 @@ const el = {
   sheet: $<HTMLElement>('sheet'),
   sheetBody: $<HTMLElement>('sheetBody'),
   sheetGrip: $<HTMLElement>('sheetGrip'),
+  igniteLabel: $<HTMLElement>('igniteLabel'),
+  telemetry: $<HTMLElement>('telemetry'),
+  telClock: $<HTMLElement>('telClock'),
+  telThrust: $<HTMLElement>('telThrust'),
+  telPc: $<HTMLElement>('telPc'),
 };
 
 const haptic = (ms = 8) => {
@@ -260,7 +265,8 @@ function setIgnite(on: boolean) {
   state.ignite = on;
   if (on) ui.fireStart = timer.getElapsed();
   el.ignite.setAttribute('aria-pressed', String(on));
-  el.ignite.setAttribute('aria-label', on ? 'Shut down' : 'Ignite');
+  el.ignite.setAttribute('aria-label', on ? 'Cutoff' : 'Ignite');
+  el.igniteLabel.textContent = on ? 'Cutoff' : 'Ignite';
   el.throttle.classList.toggle('show', on);
   el.throttle.setAttribute('aria-hidden', String(!on));
   haptic(on ? 30 : 12);
@@ -333,8 +339,9 @@ function renderSheet() {
         <li><b>Orbit</b><span>Drag with one finger</span></li>
         <li><b>Zoom</b><span>Pinch, or scroll on desktop</span></li>
         <li><b>Inspect</b><span>Tap any part of the engine</span></li>
-        <li><b>Fire</b><span>Tap the flame, then set thrust</span></li>
+        <li><b>Fire</b><span>Tap Ignite, then set thrust</span></li>
         <li><b>Recentre</b><span>Tap the target at the top</span></li>
+        <li><b>Telemetry</b><span>Illustrative, scaled from thrust</span></li>
       </ul>
       <label class="field" for="wordInput">Word under the engine
         <input id="wordInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(word.word)}" />
@@ -498,20 +505,34 @@ canvas.addEventListener('pointerup', (e) => {
 
 // ---------------------------------------------------------------- status line
 let lastStatus = '';
+let lastTel = '';
 function updateStatus(t: number) {
   let mode = 'idle';
-  let text = state.rotate ? 'Ready · drag to orbit' : 'Ready';
+  let text = 'Standby';
   if (state.ignite) {
-    const s = Math.floor(t - ui.fireStart);
     mode = 'fire';
-    text = `Firing ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} · ${state.throttle}% thrust`;
+    text = anim.ignite < 0.6 ? 'Ignition' : 'Live';
   } else if (ui.selected) {
     mode = 'explode';
     text = PARTS.find((p) => p.name === ui.selected)!.title;
   } else if (state.explode) {
     mode = 'explode';
-    text = 'Exploded view · tap a part';
+    text = 'Exploded view';
   }
+  // telemetry strip while firing (figures are illustrative, scaled from thrust)
+  if (state.ignite) {
+    const s = Math.max(0, Math.floor(t - ui.fireStart));
+    const clock = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const pc = Math.round(anim.ignite * (60 + 2.4 * state.throttle));
+    const tel = `${clock}|${state.throttle}|${pc}`;
+    if (tel !== lastTel) {
+      lastTel = tel;
+      el.telClock.textContent = `T+${clock}`;
+      el.telThrust.textContent = `${state.throttle}%`;
+      el.telPc.textContent = `${pc}`;
+    }
+  }
+  el.telemetry.classList.toggle('show', state.ignite);
   const key = mode + text;
   if (key === lastStatus) return;
   lastStatus = key;
@@ -597,10 +618,10 @@ function frame(now: number) {
 
   // the word sits just under the nozzle and burns with the engine
   wordAnchor.set(0, engine.nozzle.position.y - 0.1, 0).add(rig.position).project(camera);
-  const fs = Math.min(W * 0.24, 104);
+  const fs = Math.min(W * 0.13, 58);
   const wx = (wordAnchor.x * 0.5 + 0.5) * W;
-  const floorY = H - tabbarEl.offsetHeight - fs * 0.62;
-  const wy = Math.min((-wordAnchor.y * 0.5 + 0.5) * H + fs * 0.72, floorY);
+  const floorY = H - tabbarEl.offsetHeight - fs * 1.4;
+  const wy = Math.min((-wordAnchor.y * 0.5 + 0.5) * H + fs * 1.2, floorY);
   const heat = burn * thrust;
   word.draw(t, wx, wy, heat, 1 - ex);
   if (Math.abs(heat - lastHeat) > 0.01) {

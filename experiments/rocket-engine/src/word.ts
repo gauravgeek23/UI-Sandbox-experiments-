@@ -6,7 +6,9 @@
  * Drawn on one 2D canvas layered between the 3D view and the UI.
  */
 
-const FONT_STACK = '-apple-system, "SF Pro Display", "Helvetica Neue", ui-sans-serif, system-ui, Arial, sans-serif';
+const FONT_STACK = 'Barlow, "Helvetica Neue", ui-sans-serif, system-ui, Arial, sans-serif';
+const WEIGHT = 500;
+const TRACK = 0.32; // wide, engineered tracking (em)
 
 export function createExhaustWord(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!;
@@ -26,27 +28,30 @@ export function createExhaustWord(canvas: HTMLCanvasElement) {
     c.height = Math.ceil(lh * dpr);
     const g = c.getContext('2d')!;
     g.scale(dpr, dpr);
-    g.font = `800 ${fontSize}px ${FONT_STACK}`;
+    g.font = `${WEIGHT} ${fontSize}px ${FONT_STACK}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${fontSize * 0.06}px`;
+    if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${fontSize * TRACK}px`;
     if (blur) g.filter = `blur(${blur}px)`;
     g.fillStyle = fill;
-    g.fillText(word, lw / 2, lh / 2);
+    g.fillText(word, lw / 2 + (fontSize * TRACK) / 2, lh / 2); // letterSpacing also pads the last letter
     return c;
   }
 
   function rebuild() {
-    fontSize = Math.round(Math.min(W * 0.24, 104));
-    ctx.font = `800 ${fontSize}px ${FONT_STACK}`;
-    const textW = ctx.measureText(word).width + fontSize * 0.06 * word.length;
+    fontSize = Math.round(Math.min(W * 0.13, 58));
+    ctx.font = `${WEIGHT} ${fontSize}px ${FONT_STACK}`;
+    const textW = ctx.measureText(word).width + fontSize * TRACK * word.length;
     lw = Math.ceil(textW + fontSize * 0.6);
     lh = Math.ceil(fontSize * 1.4);
     layers = {
-      text: makeLayer('rgba(244,244,247,0.94)'),
-      tint: makeLayer('rgba(150,140,255,1)', Math.round(fontSize * 0.12)),
+      text: makeLayer('rgba(255,255,255,0.96)'),
+      tint: makeLayer('rgba(160,175,255,1)', Math.round(fontSize * 0.14)),
     };
   }
+
+  // the web font arrives after first paint: redraw the word in it once it lands
+  document.fonts?.load(`${WEIGHT} 58px Barlow`).then(() => layers && rebuild(), () => {});
 
   return {
     setWord(next: string) {

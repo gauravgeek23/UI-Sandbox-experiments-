@@ -1,6 +1,6 @@
 {
   "title": "Rocket Engine 3D",
-  "description": "A rocket engine app in an iPhone mockup, ready to screen-record: spin it on a turntable, ignite it and the word under the booster ripples in the exhaust, tap parts to inspect them, or explode it into labelled parts.",
+  "description": "Static Fire: a mission-control style rocket engine app in an iPhone mockup. Black and white, tracked type, live telemetry while it fires, a word that ripples in the exhaust, and an exploded view with labelled parts.",
   "tags": [
     "3d",
     "three.js",
