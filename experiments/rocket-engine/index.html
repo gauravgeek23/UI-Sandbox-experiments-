@@ -37,14 +37,14 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5v3.5l1.3 1.8v3.2L18.5 20h-13l2.7-8.5V8.3l1.3-1.8V3Z"/></svg>
               Static Fire
             </span>
-            <button type="button" class="text-btn" id="done" hidden>Done<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+            <button type="button" class="text-btn" id="done"><span id="doneLabel">Ignite</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
           </header>
 
           <div class="callouts" id="callouts" aria-hidden="true"></div>
 
           <section class="deck" id="deck">
             <div class="deck-text" id="deckText" aria-live="polite">
-              <h1 id="headline">Hold to fire the engine</h1>
+              <h1 id="headline">A rocket engine, lit in your hand</h1>
               <p id="sub"></p>
             </div>
 
@@ -62,7 +62,6 @@
             <div class="dots" id="dots"></div>
 
             <button type="button" class="primary" id="primary">
-              <span class="primary-fill" aria-hidden="true"></span>
               <span class="primary-label" id="primaryLabel">Hold to ignite</span>
             </button>
           </section>

@@ -206,19 +206,9 @@ svg { display: block; }
   letter-spacing: -0.01em;
   cursor: pointer;
   transition: transform 0.15s var(--ease-out);
-  --p: 0;
 }
 .primary:active { transform: scale(0.98); }
-.primary-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--hot);
-  transform-origin: left;
-  transform: scaleX(var(--p));
-}
-.primary.release .primary-fill { transition: transform 0.35s var(--ease-out); }
 .primary-label { position: relative; }
-.primary[data-action='cutoff'] { background: #2a2a2e; color: var(--ink); box-shadow: inset 0 0 0 1px var(--glass-line); }
 .primary:focus-visible, .text-btn:focus-visible, .dots button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* thrust */

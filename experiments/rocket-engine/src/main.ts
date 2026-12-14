@@ -234,6 +234,7 @@ const el = {
   primary: $<HTMLButtonElement>('primary'),
   primaryLabel: $<HTMLElement>('primaryLabel'),
   done: $<HTMLButtonElement>('done'),
+  doneLabel: $<HTMLElement>('doneLabel'),
   throttle: $<HTMLElement>('throttle'),
   throttleInput: $<HTMLInputElement>('throttleInput'),
   throttleOut: $<HTMLOutputElement>('throttleOut'),
@@ -250,13 +251,14 @@ const haptic = (ms = 8) => {
 };
 
 // ---------------------------------------------------------------- deck
-type Action = 'hold' | 'cutoff' | 'inspect' | 'next' | 'fire-word';
-let action: Action = 'hold';
-let lastDeckKey = '';
-const clockText = (t: number) => {
-  const s = Math.max(0, Math.floor(t - ui.fireStart));
-  return `T+${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-};
+// Onboarding-style flow with the engine lit throughout: each page is a headline, dots and one button.
+type Action = 'continue' | 'restart' | 'next';
+let action: Action = 'continue';
+const PAGES = [
+  { title: 'Fire', headline: 'A rocket engine, lit in your hand', sub: 'Drag to turn it. Set the thrust below.' },
+  { title: 'Parts', headline: 'Six parts working as one', sub: 'Tap any part to see what it does.' },
+  { title: 'Word', headline: 'Leave a word in the exhaust', sub: 'It ripples in the heat under the engine.' },
+];
 
 function renderDeck() {
   let headline: string;
@@ -271,71 +273,50 @@ function renderDeck() {
     action = 'next';
     label = 'Next part';
     dots = { count: PARTS.length, at: i };
-  } else if (ui.page === 0 && state.ignite) {
-    headline = 'Engine firing';
-    sub = `<b id="clock">${clockText(timer.getElapsed())}</b> &middot; drag the slider to throttle`;
-    action = 'cutoff';
-    label = 'Cut off';
-    dots = { count: 3, at: 0 };
-  } else if (ui.page === 0) {
-    headline = 'Hold to fire the engine';
-    sub = 'A small rocket engine, modelled in code. Drag to turn it.';
-    action = 'hold';
-    label = 'Hold to ignite';
-    dots = { count: 3, at: 0 };
-  } else if (ui.page === 1) {
-    headline = 'Six parts, one engine';
-    sub = 'Tap any part to see what it does.';
-    action = 'inspect';
-    label = 'Start with the top';
-    dots = { count: 3, at: 1 };
   } else {
-    headline = 'Leave a word under the engine';
-    sub = 'It ripples in the exhaust when the engine fires.';
-    action = 'fire-word';
-    label = 'Fire with this word';
-    dots = { count: 3, at: 2 };
+    const pg = PAGES[ui.page];
+    headline = pg.headline;
+    sub = state.ignite || ui.page !== 0 ? pg.sub : 'Tap Ignite at the top to light it again.';
+    action = ui.page === 2 ? 'restart' : 'continue';
+    label = ui.page === 2 ? 'Start over' : 'Continue';
+    dots = { count: PAGES.length, at: ui.page };
   }
 
-  const key = `${headline}|${action}|${dots.count}:${dots.at}`;
-  if (key !== lastDeckKey) {
-    // replay the entrance only when the copy itself changes
-    if (headline !== el.headline.textContent) {
-      el.deckText.classList.remove('swap');
-      void el.deckText.offsetWidth;
-      el.deckText.classList.add('swap');
-    }
-    lastDeckKey = key;
+  // replay the entrance only when the copy itself changes
+  if (headline !== el.headline.textContent) {
+    el.deckText.classList.remove('swap');
+    void el.deckText.offsetWidth;
+    el.deckText.classList.add('swap');
   }
   el.headline.textContent = headline;
-  el.sub.innerHTML = sub;
+  el.sub.textContent = sub;
   el.primaryLabel.textContent = label;
   el.primary.dataset.action = action;
-  el.throttle.hidden = !(ui.page === 0 && state.ignite && !ui.selected);
+  el.throttle.hidden = !(ui.page === 0 && !ui.selected);
   el.wordField.hidden = !(ui.page === 2 && !ui.selected);
-  el.done.hidden = !ui.selected;
+  el.done.hidden = false;
+  el.doneLabel.textContent = ui.selected ? 'Done' : state.ignite ? 'Cut off' : 'Ignite';
 
   const kind = ui.selected ? 'part' : 'page';
   el.dots.innerHTML = Array.from({ length: dots.count }, (_, i) => {
-    const name = ui.selected ? PARTS[i].title : ['Fire', 'Parts', 'Word'][i];
+    const name = ui.selected ? PARTS[i].title : PAGES[i].title;
     return `<button type="button" data-${kind}="${i}" aria-label="${name}" aria-current="${i === dots.at}"></button>`;
   }).join('');
 }
 
 // ---------------------------------------------------------------- actions
-function setIgnite(on: boolean) {
+function setIgnite(on: boolean, quiet = false) {
   if (on === state.ignite) return;
-  // the engine only fires assembled, on the first page, so the plume always stays in frame
   if (on) {
-    if (ui.selected) select(null);
-    if (ui.page !== 0) setPage(0);
+    if (state.explode) setExplode(false); // the engine only fires assembled, so the plume stays in frame
     ui.fireStart = timer.getElapsed();
   }
   state.ignite = on;
-  haptic(on ? 30 : 12);
+  if (!quiet) haptic(on ? 30 : 12);
   renderDeck();
 }
 function setExplode(on: boolean) {
+  if (on && state.ignite) setIgnite(false);
   state.explode = on;
 }
 function setRotate(on: boolean) {
@@ -344,9 +325,7 @@ function setRotate(on: boolean) {
 }
 function setPage(p: Page) {
   if (ui.selected) select(null);
-  if (p !== 0 && state.ignite) setIgnite(false);
   ui.page = p;
-  setExplode(p === 1);
   if (p === 2) el.wordInput.value = word.word;
   renderDeck();
   haptic();
@@ -362,14 +341,8 @@ function select(name: PartName | null) {
       m.needsUpdate = true;
     }
   }
-  if (name) {
-    if (state.ignite) setIgnite(false);
-    ui.page = 1;
-    setExplode(true);
-    setRotate(false);
-  } else {
-    setRotate(true);
-  }
+  if (name) ui.page = 1;
+  setRotate(!name);
   renderDeck();
 }
 function stepPart(dir: number) {
@@ -378,65 +351,19 @@ function stepPart(dir: number) {
   haptic();
 }
 
-// ---------------------------------------------------------------- hold to ignite
-// A deliberate press: the button fills over 0.7 s and the engine lights when it is full.
-const HOLD_MS = 700;
-let holdStart = -1;
-let swallowClick = false;
-function holdFrame(now: number) {
-  if (holdStart < 0) return;
-  const p = Math.min(1, (now - holdStart) / HOLD_MS);
-  el.primary.style.setProperty('--p', p.toFixed(3));
-  if (p >= 1) {
-    holdStart = -1;
-    swallowClick = true;
-    releaseFill();
-    setIgnite(true);
-    return;
-  }
-  requestAnimationFrame(holdFrame);
-}
-function releaseFill() {
-  el.primary.classList.add('release');
-  el.primary.style.setProperty('--p', '0');
-  setTimeout(() => el.primary.classList.remove('release'), 360);
-}
-el.primary.addEventListener('pointerdown', (e) => {
-  if (action !== 'hold' || e.button !== 0) return;
-  el.primary.classList.remove('release');
-  holdStart = performance.now();
-  haptic(6);
-  requestAnimationFrame(holdFrame);
-});
-const cancelHold = () => {
-  if (holdStart < 0) return;
-  holdStart = -1;
-  releaseFill();
-};
-el.primary.addEventListener('pointerup', cancelHold);
-el.primary.addEventListener('pointerleave', cancelHold);
-el.primary.addEventListener('pointercancel', cancelHold);
-el.primary.addEventListener('contextmenu', (e) => e.preventDefault());
-el.primary.addEventListener('click', (e) => {
-  if (swallowClick) {
-    swallowClick = false;
-    return;
-  }
-  if (action === 'hold') {
-    if (e.detail === 0) setIgnite(true); // keyboard: Enter or Space fires straight away
-  } else if (action === 'cutoff') setIgnite(false);
-  else if (action === 'inspect') select(PARTS[0].name);
+el.primary.addEventListener('click', () => {
+  if (action === 'continue') setPage((ui.page + 1) as Page);
+  else if (action === 'restart') setPage(0);
   else if (action === 'next') stepPart(1);
-  else if (action === 'fire-word') setIgnite(true);
 });
-
 el.dots.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button');
   if (!b) return;
   if (b.dataset.part) select(PARTS[Number(b.dataset.part)].name);
   else if (b.dataset.page) setPage(Number(b.dataset.page) as Page);
 });
-el.done.addEventListener('click', () => select(null));
+el.done.addEventListener('click', () => (ui.selected ? select(null) : setIgnite(!state.ignite)));
+
 
 // swipe the deck sideways to change page (or part)
 {
@@ -486,12 +413,14 @@ el.wordInput.addEventListener('input', () => {
   word.setWord(new URLSearchParams(location.search).get('word') ?? saved ?? 'RISE');
 }
 renderDeck();
+// light the engine a beat after the app opens
+setTimeout(() => setIgnite(true, true), reduceMotion ? 0 : 700);
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
   if (k === 'i') setIgnite(!state.ignite);
-  else if (k === 'e') setPage(ui.page === 1 ? 0 : 1);
+  else if (k === 'e') setExplode(!state.explode); // hidden extra: the exploded view
   else if (k === 'r') setRotate(!state.rotate);
   else if (k === 'escape') select(null);
   else if (k === 'arrowright' || k === 'arrowleft') {
@@ -540,17 +469,6 @@ canvas.addEventListener('dblclick', () => {
   controls.target.set(0, 4.5, 0);
 });
 
-// live clock while firing
-let lastClock = '';
-function updateLive(t: number) {
-  if (!state.ignite || ui.selected) return;
-  const c = clockText(t);
-  if (c === lastClock) return;
-  lastClock = c;
-  const clock = document.getElementById('clock');
-  if (clock) clock.textContent = c;
-}
-
 // ---------------------------------------------------------------- loop
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const approach = (v: number, target: number, rate: number, dt: number) => v + (target - v) * (1 - Math.exp(-rate * dt));
@@ -580,7 +498,7 @@ function fitToScreen(ex: number, dt: number) {
     return;
   }
   const fs = Math.min(W * 0.13, 58);
-  const topLimit = topbarEl.offsetHeight + 4;
+  const topLimit = topbarEl.offsetHeight + 16;
   const botLimit = H - deckH + 40 - fs * 2.7 * (1 - ex);
   const yTop = projY(restBox.max.y + partGroups.get('collar')!.position.y);
   const yBot = (-bellLip().project(camera).y * 0.5 + 0.5) * H;
@@ -636,9 +554,9 @@ function frame(now: number) {
   burnLight.intensity = burn * thrust * 45 * flick;
   burnLight.position.y = -2.2;
   engine.nozzleInner.emissiveIntensity = burn * (0.6 + 1.6 * thrust) * flick;
-  bloom.strength = burn * (0.5 + 0.9 * thrust);
+  bloom.strength = burn * burn * (0.5 + 0.9 * thrust); // glow builds after the studio lights have dimmed
   // studio lights dim so the burn lights the scene
-  const studio = 1 - 0.85 * burn;
+  const studio = 1 - 0.85 * Math.min(1, burn * 2.5);
   key.intensity = 520 * studio;
   floorPool.intensity = 70 * studio;
   rim.intensity = 2.2 * studio;
@@ -668,8 +586,7 @@ function frame(now: number) {
   }
 
   fitToScreen(ex, dt);
-  placeCallouts(anim.explode > 0.85);
-  updateLive(t);
+  placeCallouts(state.explode ? anim.explode > 0.85 : ui.page === 1 || ui.selected !== null);
   const glow = bloom.strength > 0.01;
   scene.background = glow ? bgToned : bgPlain;
   if (glow) composer.render(dt);

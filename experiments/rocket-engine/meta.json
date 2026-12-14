@@ -1,6 +1,6 @@
 {
   "title": "Static Fire",
-  "description": "A rocket engine app in an iPhone mockup, styled like a native onboarding flow: hold to ignite and throttle the burn, explode it into six labelled parts, and leave a word that ripples in the exhaust.",
+  "description": "A rocket engine app in an iPhone mockup, styled like a native onboarding flow. The engine fires from the moment it opens: throttle the burn, tap labelled parts on the running engine, and leave a word that ripples in the exhaust.",
   "tags": [
     "3d",
     "three.js",
