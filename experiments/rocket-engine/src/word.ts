@@ -6,9 +6,9 @@
  * Drawn on one 2D canvas layered between the 3D view and the UI.
  */
 
-const FONT_STACK = 'Barlow, "Helvetica Neue", ui-sans-serif, system-ui, Arial, sans-serif';
-const WEIGHT = 500;
-const TRACK = 0.32; // wide, engineered tracking (em)
+const FONT_STACK = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, Arial, sans-serif';
+const WEIGHT = 600;
+const TRACK = 0.14; // open tracking for a short display word (em)
 
 export function createExhaustWord(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!;
@@ -51,7 +51,7 @@ export function createExhaustWord(canvas: HTMLCanvasElement) {
   }
 
   // the web font arrives after first paint: redraw the word in it once it lands
-  document.fonts?.load(`${WEIGHT} 58px Barlow`).then(() => layers && rebuild(), () => {});
+  document.fonts?.load(`${WEIGHT} 58px Inter`).then(() => layers && rebuild(), () => {});
 
   return {
     setWord(next: string) {

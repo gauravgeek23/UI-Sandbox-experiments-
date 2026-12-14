@@ -12,10 +12,11 @@ import { createExhaustWord } from './word.ts';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const screenEl = document.getElementById('screen') as HTMLDivElement;
-const nudgeLayer = document.getElementById('nudges') as HTMLDivElement;
-const tabbarEl = document.querySelector('.tabbar') as HTMLElement;
+const calloutLayer = document.getElementById('callouts') as HTMLDivElement;
+const deckEl = document.getElementById('deck') as HTMLElement;
+const topbarEl = document.querySelector('.topbar') as HTMLElement;
 const word = createExhaustWord(document.getElementById('word') as HTMLCanvasElement);
-const BG = 0x08080a; // near-black stand: the silver engine and the burn carry the frame
+const BG = 0x141416; // charcoal, matches the app surface so the 3D view and the UI read as one
 
 // ---------------------------------------------------------------- renderer
 let renderer: THREE.WebGLRenderer;
@@ -32,7 +33,10 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(BG);
+const bgPlain = new THREE.Color(BG);
+// The glow pass tone-maps the background a second time; this linear value comes out as the same charcoal.
+const bgToned = new THREE.Color().setRGB(0.01955, 0.01955, 0.02131);
+scene.background = bgPlain;
 scene.fog = new THREE.Fog(BG, 16, 34);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -85,7 +89,7 @@ scene.add(burnLight);
 
 // ---------------------------------------------------------------- floor
 const floorMat = new THREE.MeshStandardMaterial({
-  color: 0x141417,
+  color: 0x1c1c1f,
   roughness: 0.72,
   metalness: 0.2,
   transparent: true,
@@ -106,6 +110,9 @@ scene.add(rig);
 const partCenters = new Map(
   engine.parts.map((p) => [p.name, new THREE.Box3().setFromObject(p.group).getCenter(new THREE.Vector3())]),
 );
+
+// the assembled engine's height, for fitting it on screen
+const restBox = new THREE.Box3().setFromObject(engine.root);
 
 const plume = createPlume(engine.bellExitRadius);
 plume.group.traverse((o) => o.layers.set(1)); // rendered, but never hit by taps
@@ -155,7 +162,7 @@ function resize() {
 // Shift the rendered view up while a sheet covers the bottom, so the engine stays centred in what's visible.
 let viewShift = 0;
 function applyViewOffset() {
-  if (viewShift > 0.5) camera.setViewOffset(W, H, 0, viewShift, W, H);
+  if (Math.abs(viewShift) > 0.5) camera.setViewOffset(W, H, 0, viewShift, W, H);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
@@ -163,32 +170,33 @@ const screenObserver = new ResizeObserver(resize);
 screenObserver.observe(screenEl);
 resize();
 
-// ---------------------------------------------------------------- part nudges
-// Shown only in the exploded view: a dot on each part with its name and a one-line brief.
-const nudgeDefs: { part: string; name: string; brief: string; y: number; r: number; side: 1 | -1; axis?: [number, number]; lock?: boolean }[] = [
-  { part: 'collar', name: 'Injector inlet', brief: 'Oxidiser enters here', y: 9.2, r: 0.47, side: 1 },
-  { part: 'powerhead', name: 'Powerhead', brief: 'Splits and routes propellants', y: 8.0, r: 0.68, side: -1 },
-  { part: 'gear', name: 'Gimbal ring', brief: 'Tilts the engine to steer', y: 6.35, r: 1.0, side: -1, lock: true }, // never flips onto the turbopump's label
-  { part: 'chamber', name: 'Combustion chamber', brief: 'Burns fuel at ~3,300 °C', y: 5.3, r: 0.5, side: -1 },
-  { part: 'turbopump', name: 'Turbopump', brief: 'Spins ~30,000 rpm to feed fuel', y: 6.9, r: 0.47, side: 1, axis: [1.28, 0.12] },
-  { part: 'nozzle', name: 'Nozzle', brief: 'Turns hot gas into thrust', y: 2.0, r: 1.8, side: -1 },
+// ---------------------------------------------------------------- parts
+type PartName = string;
+const PARTS: { name: PartName; title: string; brief: string; text: string; y: number; r: number; side: 1 | -1; axis?: [number, number]; lock?: boolean }[] = [
+  { name: 'collar', title: 'Injector inlet', brief: 'Where propellant enters', text: 'The top of the stack, where the main feed line bolts on and propellant enters the engine.', y: 9.2, r: 0.47, side: 1 },
+  { name: 'powerhead', title: 'Powerhead', brief: 'Splits and routes propellant', text: 'A manifold block that splits the incoming propellant between the injector and the pump. Twenty studs hold its flange.', y: 8.0, r: 0.68, side: -1 },
+  { name: 'turbopump', title: 'Turbopump', brief: 'Pushes propellant in', text: 'A turbine drives pumps that raise propellant pressure so it can be forced into the chamber.', y: 6.9, r: 0.47, side: 1, axis: [1.28, 0.12] },
+  { name: 'gear', title: 'Gimbal ring', brief: 'Tilts the engine to steer', text: 'Actuators push on this ring to tilt the whole engine a few degrees and steer the vehicle.', y: 6.35, r: 1.0, side: -1, lock: true },
+  { name: 'chamber', title: 'Combustion chamber', brief: 'Where it all burns', text: 'Propellants mix and burn here, then squeeze through the narrow throat at the speed of sound.', y: 5.3, r: 0.5, side: -1 },
+  { name: 'nozzle', title: 'Nozzle', brief: 'Turns pressure into thrust', text: 'The bell lets the exhaust expand and speed up, turning pressure into thrust.', y: 2.0, r: 1.8, side: -1 },
 ];
+
+// callouts: a dot on each part's silhouette with a glass name tag, shown in the exploded view
 const partGroups = new Map(engine.parts.map((p) => [p.name, p.group]));
-const nudges = nudgeDefs.map((d) => {
+const callouts = PARTS.map((d) => {
   const el = document.createElement('div');
-  el.className = 'nudge';
-  el.innerHTML = `<span class="nudge-dot"></span><span class="nudge-line"></span><span class="nudge-chip"><strong>${d.name}</strong><span>${d.brief}</span></span>`;
-  nudgeLayer.append(el);
-  return { ...d, el, chip: el.querySelector<HTMLElement>('.nudge-chip')!, group: partGroups.get(d.part)! };
+  el.className = 'callout';
+  el.innerHTML = `<span class="co-dot"></span><span class="co-line"></span><span class="co-tag">${d.title}</span>`;
+  calloutLayer.append(el);
+  return { ...d, el, chip: el.querySelector<HTMLElement>('.co-tag')!, group: partGroups.get(d.name)! };
 });
 const np = new THREE.Vector3();
 const camRight = new THREE.Vector3();
-const EDGE = 10; // px kept clear at the screen edges
-function placeNudges(visible: boolean) {
-  // anchor each dot on the part's silhouette edge as seen from the camera, so it never hides behind
+const EDGE = 12; // px kept clear at the screen edges
+function placeCallouts(visible: boolean) {
   camRight.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
-  for (const n of nudges) {
-    const show = visible && (!ui.selected || ui.selected === n.part);
+  for (const n of callouts) {
+    const show = visible && (!ui.selected || ui.selected === n.name);
     n.el.classList.toggle('show', show);
     if (!show) continue;
     const [ax, az] = n.axis ?? [0, 0];
@@ -197,10 +205,9 @@ function placeNudges(visible: boolean) {
     const x = (np.x * 0.5 + 0.5) * W;
     const y = (-np.y * 0.5 + 0.5) * H;
     const chipW = n.chip.offsetWidth + 14;
-    // prefer the planned side; flip if there is no room; finally slide the chip in from the edge
     let left = n.side < 0;
     if (n.lock) {
-      /* keep the planned side; the chip slides in from the edge below */
+      /* keep the planned side; the tag slides in from the edge below */
     } else if (left && x - chipW < EDGE && x + chipW <= W - EDGE) left = false;
     else if (!left && x + chipW > W - EDGE && x - chipW >= EDGE) left = true;
     const overflow = left ? Math.min(0, x - chipW - EDGE) : Math.max(0, x + chipW - (W - EDGE));
@@ -211,43 +218,27 @@ function placeNudges(visible: boolean) {
 }
 
 // ---------------------------------------------------------------- app state
-type PartName = string;
-const PARTS: { name: PartName; title: string; color: string; text: string }[] = [
-  { name: 'collar', title: 'Injector inlet', color: '#e8e8ea', text: 'The top of the stack, where the main feed line bolts on and propellant enters the engine.' },
-  { name: 'powerhead', title: 'Powerhead', color: '#8ab4ff', text: 'A manifold block that splits the incoming propellant and routes it to the injector and the pump. The octagonal flange is held by 20 studs.' },
-  { name: 'turbopump', title: 'Turbopump', color: '#5fe0a0', text: 'A turbine drives pumps that raise propellant pressure so it can be forced into the chamber. Its discharge line sweeps down to the nozzle manifold.' },
-  { name: 'gear', title: 'Gimbal ring', color: '#ffd166', text: 'A toothed ring around the injector cone. Actuators push on the mount to tilt the whole engine a few degrees and steer the vehicle.' },
-  { name: 'chamber', title: 'Combustion chamber', color: '#ff8a4a', text: 'Propellants mix and burn here, then squeeze through the narrow throat, where the exhaust reaches the speed of sound.' },
-  { name: 'nozzle', title: 'Nozzle', color: '#c39bff', text: 'The bell lets the exhaust expand and speed up, turning pressure into thrust. The ring at its top is the coolant manifold.' },
-];
-const briefs = new Map(nudgeDefs.map((d) => [d.part, d.brief]));
-
+// Three pages, like a short story: fire it, take it apart, leave a word under it.
+type Page = 0 | 1 | 2;
 const state = { ignite: false, explode: false, rotate: true, throttle: 85 };
 const anim = { ignite: 0, explode: 0, burnView: 0, focus: 0, shift: 0 };
-const ui: { sheet: null | 'parts' | 'part' | 'info'; selected: PartName | null; fireStart: number } = { sheet: null, selected: null, fireStart: 0 };
+const ui: { page: Page; selected: PartName | null; fireStart: number } = { page: 0, selected: null, fireStart: 0 };
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = {
-  ignite: $<HTMLButtonElement>('ignite'),
-  explode: $<HTMLButtonElement>('explode'),
-  rotate: $<HTMLButtonElement>('rotate'),
-  partsTab: $<HTMLButtonElement>('partsTab'),
-  infoTab: $<HTMLButtonElement>('infoTab'),
-  reset: $<HTMLButtonElement>('reset'),
-  status: $<HTMLElement>('status'),
-  statusText: $<HTMLElement>('statusText'),
+  deckText: $<HTMLElement>('deckText'),
+  headline: $<HTMLElement>('headline'),
+  sub: $<HTMLElement>('sub'),
+  dots: $<HTMLElement>('dots'),
+  primary: $<HTMLButtonElement>('primary'),
+  primaryLabel: $<HTMLElement>('primaryLabel'),
+  done: $<HTMLButtonElement>('done'),
   throttle: $<HTMLElement>('throttle'),
   throttleInput: $<HTMLInputElement>('throttleInput'),
   throttleOut: $<HTMLOutputElement>('throttleOut'),
-  sheet: $<HTMLElement>('sheet'),
-  sheetBody: $<HTMLElement>('sheetBody'),
-  sheetGrip: $<HTMLElement>('sheetGrip'),
-  igniteLabel: $<HTMLElement>('igniteLabel'),
-  telemetry: $<HTMLElement>('telemetry'),
-  telClock: $<HTMLElement>('telClock'),
-  telThrust: $<HTMLElement>('telThrust'),
-  telPc: $<HTMLElement>('telPc'),
+  wordField: $<HTMLElement>('wordField'),
+  wordInput: $<HTMLInputElement>('wordInput'),
 };
 
 const haptic = (ms = 8) => {
@@ -258,30 +249,106 @@ const haptic = (ms = 8) => {
   }
 };
 
+// ---------------------------------------------------------------- deck
+type Action = 'hold' | 'cutoff' | 'inspect' | 'next' | 'fire-word';
+let action: Action = 'hold';
+let lastDeckKey = '';
+const clockText = (t: number) => {
+  const s = Math.max(0, Math.floor(t - ui.fireStart));
+  return `T+${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function renderDeck() {
+  let headline: string;
+  let sub: string;
+  let label: string;
+  let dots: { count: number; at: number };
+  if (ui.selected) {
+    const i = PARTS.findIndex((p) => p.name === ui.selected);
+    const p = PARTS[i];
+    headline = p.title;
+    sub = p.text;
+    action = 'next';
+    label = 'Next part';
+    dots = { count: PARTS.length, at: i };
+  } else if (ui.page === 0 && state.ignite) {
+    headline = 'Engine firing';
+    sub = `<b id="clock">${clockText(timer.getElapsed())}</b> &middot; drag the slider to throttle`;
+    action = 'cutoff';
+    label = 'Cut off';
+    dots = { count: 3, at: 0 };
+  } else if (ui.page === 0) {
+    headline = 'Hold to fire the engine';
+    sub = 'A small rocket engine, modelled in code. Drag to turn it.';
+    action = 'hold';
+    label = 'Hold to ignite';
+    dots = { count: 3, at: 0 };
+  } else if (ui.page === 1) {
+    headline = 'Six parts, one engine';
+    sub = 'Tap any part to see what it does.';
+    action = 'inspect';
+    label = 'Start with the top';
+    dots = { count: 3, at: 1 };
+  } else {
+    headline = 'Leave a word under the engine';
+    sub = 'It ripples in the exhaust when the engine fires.';
+    action = 'fire-word';
+    label = 'Fire with this word';
+    dots = { count: 3, at: 2 };
+  }
+
+  const key = `${headline}|${action}|${dots.count}:${dots.at}`;
+  if (key !== lastDeckKey) {
+    // replay the entrance only when the copy itself changes
+    if (headline !== el.headline.textContent) {
+      el.deckText.classList.remove('swap');
+      void el.deckText.offsetWidth;
+      el.deckText.classList.add('swap');
+    }
+    lastDeckKey = key;
+  }
+  el.headline.textContent = headline;
+  el.sub.innerHTML = sub;
+  el.primaryLabel.textContent = label;
+  el.primary.dataset.action = action;
+  el.throttle.hidden = !(ui.page === 0 && state.ignite && !ui.selected);
+  el.wordField.hidden = !(ui.page === 2 && !ui.selected);
+  el.done.hidden = !ui.selected;
+
+  const kind = ui.selected ? 'part' : 'page';
+  el.dots.innerHTML = Array.from({ length: dots.count }, (_, i) => {
+    const name = ui.selected ? PARTS[i].title : ['Fire', 'Parts', 'Word'][i];
+    return `<button type="button" data-${kind}="${i}" aria-label="${name}" aria-current="${i === dots.at}"></button>`;
+  }).join('');
+}
+
 // ---------------------------------------------------------------- actions
 function setIgnite(on: boolean) {
-  // the engine only fires assembled, so the plume always stays in frame
-  if (on && state.explode) setExplode(false);
+  if (on === state.ignite) return;
+  // the engine only fires assembled, on the first page, so the plume always stays in frame
+  if (on) {
+    if (ui.selected) select(null);
+    if (ui.page !== 0) setPage(0);
+    ui.fireStart = timer.getElapsed();
+  }
   state.ignite = on;
-  if (on) ui.fireStart = timer.getElapsed();
-  el.ignite.setAttribute('aria-pressed', String(on));
-  el.ignite.setAttribute('aria-label', on ? 'Cutoff' : 'Ignite');
-  el.igniteLabel.textContent = on ? 'Cutoff' : 'Ignite';
-  el.throttle.classList.toggle('show', on);
-  el.throttle.setAttribute('aria-hidden', String(!on));
   haptic(on ? 30 : 12);
+  renderDeck();
 }
 function setExplode(on: boolean) {
-  if (on && state.ignite) setIgnite(false);
   state.explode = on;
-  el.explode.setAttribute('aria-pressed', String(on));
-  if (!on && ui.selected) select(null);
-  haptic();
 }
 function setRotate(on: boolean) {
   state.rotate = on;
   controls.autoRotate = on;
-  el.rotate.setAttribute('aria-pressed', String(on));
+}
+function setPage(p: Page) {
+  if (ui.selected) select(null);
+  if (p !== 0 && state.ignite) setIgnite(false);
+  ui.page = p;
+  setExplode(p === 1);
+  if (p === 2) el.wordInput.value = word.word;
+  renderDeck();
   haptic();
 }
 function select(name: PartName | null) {
@@ -297,75 +364,13 @@ function select(name: PartName | null) {
   }
   if (name) {
     if (state.ignite) setIgnite(false);
-    if (!state.explode) {
-      state.explode = true;
-      el.explode.setAttribute('aria-pressed', 'true');
-    }
+    ui.page = 1;
+    setExplode(true);
     setRotate(false);
-    openSheet('part');
+  } else {
+    setRotate(true);
   }
-}
-
-// ---------------------------------------------------------------- sheet
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const chevron = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';
-
-function renderSheet() {
-  if (ui.sheet === 'parts') {
-    el.sheetBody.innerHTML = `
-      <h3 id="sheetTitle">Parts</h3>
-      <p class="sub">Tap one to inspect it, or tap the model itself.</p>
-      <ul class="part-list">${PARTS.map(
-        (p) => `<li><button type="button" data-part="${p.name}"><span class="swatch" style="--c:${p.color}"></span><span><strong>${esc(p.title)}</strong><small>${esc(briefs.get(p.name) ?? '')}</small></span>${chevron}</button></li>`,
-      ).join('')}</ul>`;
-  } else if (ui.sheet === 'part' && ui.selected) {
-    const i = PARTS.findIndex((p) => p.name === ui.selected);
-    const p = PARTS[i];
-    el.sheetBody.innerHTML = `
-      <h3 id="sheetTitle">${esc(p.title)}</h3>
-      <p class="sub">${esc(briefs.get(p.name) ?? '')}</p>
-      <p>${esc(p.text)}</p>
-      <div class="sheet-nav">
-        <button type="button" class="pill-btn" data-step="-1" aria-label="Previous part">Prev</button>
-        <span class="count">${i + 1} of ${PARTS.length}</span>
-        <button type="button" class="pill-btn" data-step="1" aria-label="Next part">Next</button>
-      </div>
-      <button type="button" class="link-btn" data-back>All parts</button>`;
-  } else if (ui.sheet === 'info') {
-    el.sheetBody.innerHTML = `
-      <h3 id="sheetTitle">About this model</h3>
-      <p class="sub">Built entirely in code with three.js</p>
-      <ul class="facts">
-        <li><b>Orbit</b><span>Drag with one finger</span></li>
-        <li><b>Zoom</b><span>Pinch, or scroll on desktop</span></li>
-        <li><b>Inspect</b><span>Tap any part of the engine</span></li>
-        <li><b>Fire</b><span>Tap Ignite, then set thrust</span></li>
-        <li><b>Recentre</b><span>Tap the target at the top</span></li>
-        <li><b>Telemetry</b><span>Illustrative, scaled from thrust</span></li>
-      </ul>
-      <label class="field" for="wordInput">Word under the engine
-        <input id="wordInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(word.word)}" />
-      </label>
-      <p>Shapes follow a reference photo of a small, 3D-printed engine. Proportions and figures are approximate.</p>`;
-  }
-}
-function openSheet(kind: 'parts' | 'part' | 'info') {
-  ui.sheet = kind;
-  renderSheet();
-  el.sheet.classList.add('open');
-  el.sheet.setAttribute('aria-hidden', 'false');
-  el.partsTab.setAttribute('aria-expanded', String(kind !== 'info'));
-  el.infoTab.setAttribute('aria-expanded', String(kind === 'info'));
-  el.sheetBody.scrollTop = 0;
-}
-function closeSheet() {
-  if (!ui.sheet) return;
-  ui.sheet = null;
-  el.sheet.classList.remove('open');
-  el.sheet.setAttribute('aria-hidden', 'true');
-  el.partsTab.setAttribute('aria-expanded', 'false');
-  el.infoTab.setAttribute('aria-expanded', 'false');
-  if (ui.selected) select(null);
+  renderDeck();
 }
 function stepPart(dir: number) {
   const i = PARTS.findIndex((p) => p.name === ui.selected);
@@ -373,22 +378,97 @@ function stepPart(dir: number) {
   haptic();
 }
 
-el.sheetBody.addEventListener('click', (e) => {
-  const t = e.target as HTMLElement;
-  const part = t.closest<HTMLElement>('[data-part]');
-  if (part) return select(part.dataset.part!);
-  const step = t.closest<HTMLElement>('[data-step]');
-  if (step) return stepPart(Number(step.dataset.step));
-  if (t.closest('[data-back]')) {
-    select(null);
-    openSheet('parts');
+// ---------------------------------------------------------------- hold to ignite
+// A deliberate press: the button fills over 0.7 s and the engine lights when it is full.
+const HOLD_MS = 700;
+let holdStart = -1;
+let swallowClick = false;
+function holdFrame(now: number) {
+  if (holdStart < 0) return;
+  const p = Math.min(1, (now - holdStart) / HOLD_MS);
+  el.primary.style.setProperty('--p', p.toFixed(3));
+  if (p >= 1) {
+    holdStart = -1;
+    swallowClick = true;
+    releaseFill();
+    setIgnite(true);
+    return;
   }
+  requestAnimationFrame(holdFrame);
+}
+function releaseFill() {
+  el.primary.classList.add('release');
+  el.primary.style.setProperty('--p', '0');
+  setTimeout(() => el.primary.classList.remove('release'), 360);
+}
+el.primary.addEventListener('pointerdown', (e) => {
+  if (action !== 'hold' || e.button !== 0) return;
+  el.primary.classList.remove('release');
+  holdStart = performance.now();
+  haptic(6);
+  requestAnimationFrame(holdFrame);
+});
+const cancelHold = () => {
+  if (holdStart < 0) return;
+  holdStart = -1;
+  releaseFill();
+};
+el.primary.addEventListener('pointerup', cancelHold);
+el.primary.addEventListener('pointerleave', cancelHold);
+el.primary.addEventListener('pointercancel', cancelHold);
+el.primary.addEventListener('contextmenu', (e) => e.preventDefault());
+el.primary.addEventListener('click', (e) => {
+  if (swallowClick) {
+    swallowClick = false;
+    return;
+  }
+  if (action === 'hold') {
+    if (e.detail === 0) setIgnite(true); // keyboard: Enter or Space fires straight away
+  } else if (action === 'cutoff') setIgnite(false);
+  else if (action === 'inspect') select(PARTS[0].name);
+  else if (action === 'next') stepPart(1);
+  else if (action === 'fire-word') setIgnite(true);
 });
 
-el.sheetBody.addEventListener('input', (e) => {
-  const t = e.target as HTMLInputElement;
-  if (t.id !== 'wordInput') return;
-  word.setWord(t.value);
+el.dots.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+  if (!b) return;
+  if (b.dataset.part) select(PARTS[Number(b.dataset.part)].name);
+  else if (b.dataset.page) setPage(Number(b.dataset.page) as Page);
+});
+el.done.addEventListener('click', () => select(null));
+
+// swipe the deck sideways to change page (or part)
+{
+  const deck = document.getElementById('deck')!;
+  let sx = -1;
+  let sy = 0;
+  deck.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    sx = t.closest('input, .primary') ? -1 : e.clientX;
+    sy = e.clientY;
+  });
+  deck.addEventListener('pointerup', (e) => {
+    if (sx < 0) return;
+    const dx = e.clientX - sx;
+    sx = -1;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(e.clientY - sy)) return;
+    const dir = dx < 0 ? 1 : -1;
+    if (ui.selected) stepPart(dir);
+    else setPage(Math.min(2, Math.max(0, ui.page + dir)) as Page);
+  });
+}
+
+function updateThrottle() {
+  state.throttle = Number(el.throttleInput.value);
+  el.throttleOut.textContent = `${state.throttle}%`;
+  el.throttleInput.style.setProperty('--fill', `${((state.throttle - 40) / 60) * 100}%`);
+}
+el.throttleInput.addEventListener('input', updateThrottle);
+updateThrottle();
+
+el.wordInput.addEventListener('input', () => {
+  word.setWord(el.wordInput.value);
   try {
     localStorage.setItem('rocket-engine:word', word.word);
   } catch {
@@ -396,76 +476,29 @@ el.sheetBody.addEventListener('input', (e) => {
   }
 });
 
-// drag the grip down to dismiss
-let dragY0 = -1;
-let dragDy = 0;
-el.sheetGrip.addEventListener('pointerdown', (e) => {
-  dragY0 = e.clientY;
-  dragDy = 0;
-  el.sheet.classList.add('dragging');
-  el.sheetGrip.setPointerCapture(e.pointerId);
-});
-el.sheetGrip.addEventListener('pointermove', (e) => {
-  if (dragY0 < 0) return;
-  dragDy = Math.max(0, e.clientY - dragY0);
-  el.sheet.style.transform = `translateY(${dragDy}px)`;
-});
-const endDrag = () => {
-  if (dragY0 < 0) return;
-  dragY0 = -1;
-  el.sheet.classList.remove('dragging');
-  el.sheet.style.transform = '';
-  if (dragDy > 70) closeSheet();
-};
-el.sheetGrip.addEventListener('pointerup', endDrag);
-el.sheetGrip.addEventListener('pointercancel', endDrag);
-el.sheetGrip.addEventListener('click', () => dragDy < 4 && closeSheet());
-
-// ---------------------------------------------------------------- controls wiring
-el.ignite.addEventListener('click', () => setIgnite(!state.ignite));
-el.explode.addEventListener('click', () => setExplode(!state.explode));
-el.rotate.addEventListener('click', () => setRotate(!state.rotate));
-el.partsTab.addEventListener('click', () => (ui.sheet === 'parts' || ui.sheet === 'part' ? closeSheet() : openSheet('parts')));
-el.infoTab.addEventListener('click', () => (ui.sheet === 'info' ? closeSheet() : (select(null), openSheet('info'))));
-el.reset.addEventListener('click', () => {
-  closeSheet();
-  setExplode(false);
-  camera.position.set(8.5, 7.5, 20.5);
-  controls.target.set(0, 4.5, 0);
-  setRotate(true);
-});
-
-function updateThrottle() {
-  state.throttle = Number(el.throttleInput.value);
-  el.throttleOut.textContent = `${state.throttle}%`;
-  const fill = ((state.throttle - 40) / 60) * 100;
-  el.throttleInput.style.setProperty('--fill', `${fill}%`);
-}
-el.throttleInput.addEventListener('input', updateThrottle);
-updateThrottle();
-
 {
-  const params = new URLSearchParams(location.search);
   let saved: string | null = null;
   try {
     saved = localStorage.getItem('rocket-engine:word');
   } catch {
     /* storage unavailable */
   }
-  word.setWord(params.get('word') ?? saved ?? 'RISE');
-  if (params.has('clean')) document.body.classList.add('clean');
+  word.setWord(new URLSearchParams(location.search).get('word') ?? saved ?? 'RISE');
 }
+renderDeck();
 
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
   if (k === 'i') setIgnite(!state.ignite);
-  else if (k === 'e') setExplode(!state.explode);
+  else if (k === 'e') setPage(ui.page === 1 ? 0 : 1);
   else if (k === 'r') setRotate(!state.rotate);
-  else if (k === 'p') ui.sheet === 'parts' ? closeSheet() : (select(null), openSheet('parts'));
-  else if (k === 'escape') closeSheet();
-  else if (k === 'h') document.body.classList.toggle('clean');
-  else if ((k === 'arrowright' || k === 'arrowleft') && ui.selected) stepPart(k === 'arrowright' ? 1 : -1);
+  else if (k === 'escape') select(null);
+  else if (k === 'arrowright' || k === 'arrowleft') {
+    const dir = k === 'arrowright' ? 1 : -1;
+    if (ui.selected) stepPart(dir);
+    else setPage(Math.min(2, Math.max(0, ui.page + dir)) as Page);
+  }
 });
 
 // Pause auto-rotate while the user is dragging, resume a moment later.
@@ -478,7 +511,7 @@ controls.addEventListener('end', () => {
   resumeTimer = window.setTimeout(() => (controls.autoRotate = state.rotate), 2500);
 });
 
-// ---------------------------------------------------------------- tap to select a part
+// ---------------------------------------------------------------- tap to select a part, double-tap to recentre
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const groupToPart = new Map(engine.parts.map((p) => [p.group, p.name]));
@@ -500,44 +533,22 @@ canvas.addEventListener('pointerup', (e) => {
   if (name && name !== ui.selected) {
     select(name);
     haptic(12);
-  } else if (!name && ui.sheet) closeSheet();
+  } else if (!name && ui.selected) select(null);
+});
+canvas.addEventListener('dblclick', () => {
+  camera.position.set(8.5, 7.5, 20.5);
+  controls.target.set(0, 4.5, 0);
 });
 
-// ---------------------------------------------------------------- status line
-let lastStatus = '';
-let lastTel = '';
-function updateStatus(t: number) {
-  let mode = 'idle';
-  let text = 'Standby';
-  if (state.ignite) {
-    mode = 'fire';
-    text = anim.ignite < 0.6 ? 'Ignition' : 'Live';
-  } else if (ui.selected) {
-    mode = 'explode';
-    text = PARTS.find((p) => p.name === ui.selected)!.title;
-  } else if (state.explode) {
-    mode = 'explode';
-    text = 'Exploded view';
-  }
-  // telemetry strip while firing (figures are illustrative, scaled from thrust)
-  if (state.ignite) {
-    const s = Math.max(0, Math.floor(t - ui.fireStart));
-    const clock = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    const pc = Math.round(anim.ignite * (60 + 2.4 * state.throttle));
-    const tel = `${clock}|${state.throttle}|${pc}`;
-    if (tel !== lastTel) {
-      lastTel = tel;
-      el.telClock.textContent = `T+${clock}`;
-      el.telThrust.textContent = `${state.throttle}%`;
-      el.telPc.textContent = `${pc}`;
-    }
-  }
-  el.telemetry.classList.toggle('show', state.ignite);
-  const key = mode + text;
-  if (key === lastStatus) return;
-  lastStatus = key;
-  el.status.dataset.mode = mode;
-  el.statusText.textContent = text;
+// live clock while firing
+let lastClock = '';
+function updateLive(t: number) {
+  if (!state.ignite || ui.selected) return;
+  const c = clockText(t);
+  if (c === lastClock) return;
+  lastClock = c;
+  const clock = document.getElementById('clock');
+  if (clock) clock.textContent = c;
 }
 
 // ---------------------------------------------------------------- loop
@@ -549,6 +560,35 @@ const focusPoint = new THREE.Vector3();
 const wordAnchor = new THREE.Vector3();
 let lastHeat = -1;
 const restTarget = new THREE.Vector3();
+
+// Fit the engine into the space between the top bar and the deck, leaving room for the word under it.
+// Measured from last frame's projection and eased, so it settles in a few frames and follows the explode.
+const fit = { zoom: 1, shift: 0 };
+const probe = new THREE.Vector3();
+const projY = (y: number) => (-probe.set(0, y, 0).add(rig.position).project(camera).y * 0.5 + 0.5) * H;
+// the camera looks slightly down, so the lowest thing on screen is the bell's front lip, not its centre
+const toCam = new THREE.Vector3();
+const lip = new THREE.Vector3();
+function bellLip() {
+  toCam.subVectors(camera.position, controls.target).setY(0).normalize().multiplyScalar(engine.bellExitRadius);
+  return lip.set(toCam.x, restBox.min.y + partGroups.get('nozzle')!.position.y, toCam.z).add(rig.position);
+}
+function fitToScreen(ex: number, dt: number) {
+  const deckH = deckEl.offsetHeight;
+  if (ui.selected) {
+    fit.shift = Math.min(deckH, H * 0.5) * 0.42; // the focused part sits centred above the deck
+    return;
+  }
+  const fs = Math.min(W * 0.13, 58);
+  const topLimit = topbarEl.offsetHeight + 4;
+  const botLimit = H - deckH + 40 - fs * 2.7 * (1 - ex);
+  const yTop = projY(restBox.max.y + partGroups.get('collar')!.position.y);
+  const yBot = (-bellLip().project(camera).y * 0.5 + 0.5) * H;
+  const span = Math.max(1, yBot - yTop);
+  const room = botLimit - topLimit;
+  fit.zoom = approach(fit.zoom, Math.min(1, Math.max(0.5, (camera.zoom * room) / span)), 4, dt);
+  fit.shift = Math.min(H * 0.45, Math.max(-H * 0.2, (yTop + yBot) / 2 + viewShift - (topLimit + botLimit) / 2));
+}
 function frame(now: number) {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 0.05);
@@ -563,8 +603,7 @@ function frame(now: number) {
   const ex = ease(Math.min(1, Math.max(0, anim.explode)));
   for (const p of engine.parts) p.group.position.copy(p.explode).multiplyScalar(ex);
   // pull back while exploded so every part and its label fits on a phone screen; lean in on a selected part
-  const firing = ease(Math.min(1, Math.max(0, anim.burnView)));
-  const zoom = (1 - 0.16 * ex) * (1 + 0.45 * ease(Math.min(1, anim.focus))) * (1 - 0.12 * firing); // room for the plume and the word
+  const zoom = fit.zoom * (1 + 0.45 * ease(Math.min(1, anim.focus)));
   if (Math.abs(camera.zoom - zoom) > 1e-4) {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
@@ -572,7 +611,7 @@ function frame(now: number) {
 
   // ignition: floor drops away so the plume has room, view eases down to follow it
   const view = ease(Math.min(1, Math.max(0, anim.burnView)));
-  restTarget.set(0, 4.5 - view * 2.5 + ex * 1.3, 0); // exploded stack sits lower, clear of the title
+  restTarget.set(0, 4.5 - view * 1.5 + ex * 1.3, 0); // exploded stack sits lower, clear of the title
   if (ui.selected) {
     const p = engine.parts.find((q) => q.name === ui.selected)!;
     focusPoint.copy(partCenters.get(p.name)!).add(p.group.position);
@@ -583,9 +622,8 @@ function frame(now: number) {
   floorMat.opacity = 1 - view;
   floor.visible = floorMat.opacity > 0.01;
 
-  // keep the subject centred above an open sheet
-  const sheetH = ui.sheet ? el.sheet.offsetHeight - (el.sheet.offsetHeight - el.sheetBody.offsetHeight) * 0.5 : 0;
-  anim.shift = approach(anim.shift, ui.sheet ? Math.min(sheetH, H * 0.5) * 0.45 : 0, 6, dt);
+  // keep the subject centred in the space above the deck
+  anim.shift = approach(anim.shift, fit.shift, 6, dt);
   if (Math.abs(anim.shift - viewShift) > 0.25) {
     viewShift = anim.shift;
     applyViewOffset();
@@ -616,12 +654,12 @@ function frame(now: number) {
 
   controls.update(dt);
 
-  // the word sits just under the nozzle and burns with the engine
-  wordAnchor.set(0, engine.nozzle.position.y - 0.1, 0).add(rig.position).project(camera);
+  // the word sits just under the bell and ripples in the exhaust
+  wordAnchor.copy(bellLip()).project(camera); // front lip of the bell
   const fs = Math.min(W * 0.13, 58);
   const wx = (wordAnchor.x * 0.5 + 0.5) * W;
-  const floorY = H - tabbarEl.offsetHeight - fs * 1.4;
-  const wy = Math.min((-wordAnchor.y * 0.5 + 0.5) * H + fs * 1.2, floorY);
+  const floorY = H - deckEl.offsetHeight + 40 - fs * 1.4;
+  const wy = Math.min((-wordAnchor.y * 0.5 + 0.5) * H + fs * 0.85, floorY);
   const heat = burn * thrust;
   word.draw(t, wx, wy, heat, 1 - ex);
   if (Math.abs(heat - lastHeat) > 0.01) {
@@ -629,9 +667,12 @@ function frame(now: number) {
     document.body.style.setProperty('--heat', heat.toFixed(3));
   }
 
-  placeNudges(anim.explode > 0.85);
-  updateStatus(t);
-  if (bloom.strength > 0.01) composer.render(dt);
+  fitToScreen(ex, dt);
+  placeCallouts(anim.explode > 0.85);
+  updateLive(t);
+  const glow = bloom.strength > 0.01;
+  scene.background = glow ? bgToned : bgPlain;
+  if (glow) composer.render(dt);
   else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
