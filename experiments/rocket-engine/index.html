@@ -15,21 +15,12 @@
   </head>
   <body>
     <div class="stage">
-      <aside class="intro" aria-label="About this experiment">
-        <h1>Rocket Engine</h1>
-        <p>A procedural 3D engine built as a phone app. Orbit it, fire it, and take it apart.</p>
-        <ul class="keys">
-          <li><kbd>I</kbd> Ignite or shut down</li>
-          <li><kbd>E</kbd> Exploded view</li>
-          <li><kbd>P</kbd> Parts list</li>
-          <li><kbd>R</kbd> Auto-rotate</li>
-          <li><kbd>←</kbd><kbd>→</kbd> Previous or next part</li>
-          <li><kbd>Esc</kbd> Close the sheet</li>
-        </ul>
-        <p class="hint">Open this page on your phone and it fills the screen like a native app.</p>
-      </aside>
 
       <div class="device">
+        <span class="hw hw-action" aria-hidden="true"></span>
+        <span class="hw hw-vol-up" aria-hidden="true"></span>
+        <span class="hw hw-vol-down" aria-hidden="true"></span>
+        <span class="hw hw-power" aria-hidden="true"></span>
         <div class="screen" id="screen">
           <div class="statusbar" aria-hidden="true">
             <span>9:41</span>
@@ -40,6 +31,7 @@
           </div>
 
           <canvas id="scene" aria-label="Interactive 3D model of a rocket engine. Drag to orbit, pinch to zoom, tap a part to inspect it."></canvas>
+          <canvas id="word" aria-hidden="true"></canvas>
 
           <header class="appbar">
             <div class="appbar-title">
@@ -87,8 +79,11 @@
           </section>
 
           <p class="fallback" id="fallback" hidden>This experiment needs WebGL, which isn't available in this browser.</p>
+          <div class="gloss" aria-hidden="true"></div>
         </div>
       </div>
+      <div class="ground" aria-hidden="true"></div>
+      <p class="hint" id="hint"><kbd>I</kbd> ignite <kbd>E</kbd> explode <kbd>P</kbd> parts <kbd>H</kbd> hide this for recording</p>
     </div>
   </body>
 </html>

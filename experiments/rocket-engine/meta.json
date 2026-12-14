@@ -1,6 +1,6 @@
 {
   "title": "Rocket Engine 3D",
-  "description": "A procedural three.js rocket engine as a mobile app: full screen on phones, in a phone frame on desktop. Tap parts to inspect them, fire it with a thrust slider, and explode it into labelled parts.",
+  "description": "A rocket engine app in an iPhone mockup, ready to screen-record: ignite it and the word under the booster burns, chars and smoulders. Tap parts to inspect them, set thrust, explode it into labelled parts.",
   "tags": [
     "3d",
     "three.js",

@@ -8,10 +8,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildEngine } from './engine.ts';
 import { createPlume } from './plume.ts';
+import { createBurningWord } from './word.ts';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const screenEl = document.getElementById('screen') as HTMLDivElement;
 const nudgeLayer = document.getElementById('nudges') as HTMLDivElement;
+const tabbarEl = document.querySelector('.tabbar') as HTMLElement;
+const burningWord = createBurningWord(document.getElementById('word') as HTMLCanvasElement);
 const BG = 0x3a3b40; // mid grey so the black engine separates from the backdrop
 
 // ---------------------------------------------------------------- renderer
@@ -143,6 +146,7 @@ function resize() {
   // keep the whole engine in frame on tall phone screens
   camera.fov = W / H < 0.8 ? 46 : 32;
   applyViewOffset();
+  burningWord.resize(W, H, Math.min(window.devicePixelRatio, 2));
 }
 // Shift the rendered view up while a sheet covers the bottom, so the engine stays centred in what's visible.
 let viewShift = 0;
@@ -322,6 +326,9 @@ function renderSheet() {
         <li><b>Fire</b><span>Tap the flame, then set thrust</span></li>
         <li><b>Recentre</b><span>Tap the target at the top</span></li>
       </ul>
+      <label class="field" for="wordInput">Word under the engine
+        <input id="wordInput" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(burningWord.word)}" />
+      </label>
       <p>Shapes follow a reference photo of a small, 3D-printed engine. Proportions and figures are approximate.</p>`;
   }
 }
@@ -358,6 +365,17 @@ el.sheetBody.addEventListener('click', (e) => {
   if (t.closest('[data-back]')) {
     select(null);
     openSheet('parts');
+  }
+});
+
+el.sheetBody.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id !== 'wordInput') return;
+  burningWord.setWord(t.value);
+  try {
+    localStorage.setItem('rocket-engine:word', burningWord.word);
+  } catch {
+    /* storage unavailable */
   }
 });
 
@@ -409,6 +427,18 @@ function updateThrottle() {
 el.throttleInput.addEventListener('input', updateThrottle);
 updateThrottle();
 
+{
+  const params = new URLSearchParams(location.search);
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem('rocket-engine:word');
+  } catch {
+    /* storage unavailable */
+  }
+  burningWord.setWord(params.get('word') ?? saved ?? 'RISE');
+  if (params.has('clean')) document.body.classList.add('clean');
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
@@ -417,6 +447,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'r') setRotate(!state.rotate);
   else if (k === 'p') ui.sheet === 'parts' ? closeSheet() : (select(null), openSheet('parts'));
   else if (k === 'escape') closeSheet();
+  else if (k === 'h') document.body.classList.toggle('clean');
   else if ((k === 'arrowright' || k === 'arrowleft') && ui.selected) stepPart(k === 'arrowright' ? 1 : -1);
 });
 
@@ -484,6 +515,8 @@ const approach = (v: number, target: number, rate: number, dt: number) => v + (t
 const timer = new THREE.Timer();
 timer.connect(document);
 const focusPoint = new THREE.Vector3();
+const wordAnchor = new THREE.Vector3();
+let lastHeat = -1;
 const restTarget = new THREE.Vector3();
 function frame(now: number) {
   timer.update(now);
@@ -499,7 +532,8 @@ function frame(now: number) {
   const ex = ease(Math.min(1, Math.max(0, anim.explode)));
   for (const p of engine.parts) p.group.position.copy(p.explode).multiplyScalar(ex);
   // pull back while exploded so every part and its label fits on a phone screen; lean in on a selected part
-  const zoom = (1 - 0.16 * ex) * (1 + 0.45 * ease(Math.min(1, anim.focus)));
+  const firing = ease(Math.min(1, Math.max(0, anim.burnView)));
+  const zoom = (1 - 0.16 * ex) * (1 + 0.45 * ease(Math.min(1, anim.focus))) * (1 - 0.12 * firing); // room for the plume and the word
   if (Math.abs(camera.zoom - zoom) > 1e-4) {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
@@ -507,7 +541,7 @@ function frame(now: number) {
 
   // ignition: floor drops away so the plume has room, view eases down to follow it
   const view = ease(Math.min(1, Math.max(0, anim.burnView)));
-  restTarget.set(0, 4.5 - view * 3.2, 0);
+  restTarget.set(0, 4.5 - view * 2.5, 0);
   if (ui.selected) {
     const p = engine.parts.find((q) => q.name === ui.selected)!;
     focusPoint.copy(partCenters.get(p.name)!).add(p.group.position);
@@ -550,6 +584,20 @@ function frame(now: number) {
   }
 
   controls.update(dt);
+
+  // the word sits just under the nozzle and burns with the engine
+  wordAnchor.set(0, engine.nozzle.position.y - 0.1, 0).add(rig.position).project(camera);
+  const fs = Math.min(W * 0.24, 104);
+  const wx = (wordAnchor.x * 0.5 + 0.5) * W;
+  const floorY = H - tabbarEl.offsetHeight - fs * 0.62;
+  const wy = Math.min((-wordAnchor.y * 0.5 + 0.5) * H + fs * 0.72, floorY);
+  const heat = burn * thrust;
+  burningWord.draw(dt, t, wx, wy, heat, 1 - ex);
+  if (Math.abs(heat - lastHeat) > 0.01) {
+    lastHeat = heat;
+    document.body.style.setProperty('--heat', heat.toFixed(3));
+  }
+
   placeNudges(anim.explode > 0.85);
   updateStatus(t);
   if (bloom.strength > 0.01) composer.render(dt);
